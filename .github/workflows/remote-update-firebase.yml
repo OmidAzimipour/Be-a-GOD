@@ -58,6 +58,15 @@ jobs:
           name: GODgym-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Publish direct APK download link to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "GODgym (آخرین نسخه)"
+          body: "دانلود مستقیم فایل APK روی گوشی بدون نیاز به اکسترکت کردن ZIP."
+          files: app/build/outputs/apk/debug/app-debug.apk
+          make_latest: "true"
+
       - name: Distribute wirelessly via Firebase App Distribution
         if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
         uses: wzieba/Firebase-Distribution-Github-Action@v1
