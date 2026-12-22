@@ -1,0 +1,6 @@
+{
+  "name": "GODgym",
+  "description": "دستیار علمی تغذیه ورزشی با محاسبات Helms/IOC/NSCA، چرخش ۷ روزه غذا، جایگزین هوشمند، پزشک هوشمند و پنل مربیگری",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

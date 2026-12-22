@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Athlete profile, sports configuration, health restrictions, computed targets, and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Display name of the athlete." },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "age": { "type": "integer" },
+        "height": { "type": "number" },
+        "currentWeight": { "type": "number" },
+        "targetWeight": { "type": "number" },
+        "sportId": { "type": "string" },
+        "sportName": { "type": "string" },
+        "sportType": { "type": "string" },
+        "sportMultiplier": { "type": "number" },
+        "preFuel": { "type": "string" },
+        "postFuel": { "type": "string" },
+        "alertText": { "type": "string" },
+        "hybridSport": { "type": "boolean" },
+        "hybridSummary": { "type": "string" },
+        "workoutDays": { "type": "array" },
+        "workoutScheduleText": { "type": "string" },
+        "workoutTimeText": { "type": "string" },
+        "workoutAlertTime": { "type": "string" },
+        "workoutIntensityKey": { "type": "string" },
+        "workoutIntensityText": { "type": "string" },
+        "healthConditionKey": { "type": "string" },
+        "healthConditionText": { "type": "string" },
+        "strategy": { "type": "string", "enum": ["recomp_cut", "fast_loss", "lean_bulk", "health_maintain"] },
+        "darkTheme": { "type": "boolean" },
+        "coachMode": { "type": "boolean" },
+        "coachUid": { "type": "string", "description": "Optional linked coach Firebase Auth UID." },
+        "calorieOffset": { "type": "integer", "description": "Weekly auto-calibration calorie adjustment (-600..600)." },
+        "proteinOffset": { "type": "integer", "description": "Weekly auto-calibration protein adjustment (-60..60)." },
+        "carbsOffset": { "type": "integer", "description": "Weekly auto-calibration carbs adjustment (-120..120)." },
+        "fatsOffset": { "type": "integer", "description": "Weekly auto-calibration fats adjustment (-40..40)." },
+        "mealSimplificationNote": { "type": "string", "description": "Optional meal prep / simplification tip applied from weekly calibration." },
+        "lastCalibrationDate": { "type": "string", "description": "YYYY-MM-DD when auto-calibration was last applied." },
+        "lastCalibrationSummary": { "type": "string", "description": "Summary text of the last weekly calibration." },
+        "onboardingCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "onboardingCompleted", "createdAt", "updatedAt"]
+    },
+    "DailyLog": {
+      "title": "DailyLog",
+      "description": "Per-day logged meals and water cups for Health Score and 7-day adherence.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string", "description": "YYYY-MM-DD in Asia/Tehran." },
+        "water": { "type": "integer" },
+        "eaten": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "water", "eaten", "createdAt", "updatedAt"]
+    },
+    "WeightEntry": {
+      "title": "WeightEntry",
+      "description": "Fasted morning weigh-in record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "weight": { "type": "number" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "weight", "createdAt"]
+    },
+    "GroceryState": {
+      "title": "GroceryState",
+      "description": "Checked status for each weekly shopping checklist item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemKey": { "type": "string" },
+        "checked": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemKey", "checked", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "AI Doctor conversation messages and direct coach messages.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "assistant", "coach"] },
+        "text": { "type": "string" },
+        "source": { "type": "string", "enum": ["gemini", "offline", "swap", "coach", "user"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "text", "createdAt"]
+    },
+    "CoachLink": {
+      "title": "CoachLink",
+      "description": "Explicitly consented athlete-to-coach monitoring link with live nutrition telemetry.",
+      "type": "object",
+      "properties": {
+        "coachUid": { "type": "string" },
+        "athleteUid": { "type": "string" },
+        "athleteName": { "type": "string" },
+        "sportName": { "type": "string" },
+        "currentWeight": { "type": "number" },
+        "targetWeight": { "type": "number" },
+        "targetCalories": { "type": "integer" },
+        "targetProtein": { "type": "integer" },
+        "targetWaterCups": { "type": "integer" },
+        "todayEatenCount": { "type": "integer" },
+        "todayWater": { "type": "integer" },
+        "healthScore": { "type": "integer" },
+        "nutritionScore": { "type": "integer" },
+        "hydrationScore": { "type": "integer" },
+        "recoveryScore": { "type": "integer" },
+        "consistencyScore": { "type": "integer" },
+        "workoutScheduleText": { "type": "string" },
+        "healthConditionText": { "type": "string" },
+        "lastCoachMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["coachUid", "athleteUid", "athleteName", "createdAt", "updatedAt"]
+    },
+    "CustomSport": {
+      "title": "CustomSport",
+      "description": "Self-expanding sports catalog entry learned from Gemini structured JSON.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sportKey": { "type": "string" },
+        "sportName": { "type": "string" },
+        "category": { "type": "string" },
+        "multiplier": { "type": "number" },
+        "preFuel": { "type": "string" },
+        "postFuel": { "type": "string" },
+        "alert": { "type": "string" },
+        "hybridSport": { "type": "boolean" },
+        "hybridSummary": { "type": "string" },
+        "keywords": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sportKey", "sportName", "multiplier", "createdAt"]
+    },
+    "CustomSwap": {
+      "title": "CustomSwap",
+      "description": "Self-expanding food swap database entry learned from Gemini structured JSON.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "swapKey": { "type": "string" },
+        "name": { "type": "string" },
+        "macros": { "type": "string" },
+        "keywords": { "type": "array" },
+        "swapNames": { "type": "array" },
+        "swapNotes": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "swapKey", "name", "swapNames", "createdAt"]
+    },
+    "UserFeedback": {
+      "title": "UserFeedback",
+      "description": "Thumbs up/down feedback memory for food swap options and AI doctor recommendations.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["swap", "doctor"] },
+        "targetKey": { "type": "string" },
+        "label": { "type": "string" },
+        "sentiment": { "type": "string", "enum": ["like", "dislike"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetType", "targetKey", "label", "sentiment", "updatedAt"]
+    },
+    "RemoteAppConfig": {
+      "title": "RemoteAppConfig",
+      "description": "Read-only global live announcement, science tip, and Play Store version notice.",
+      "type": "object",
+      "properties": {
+        "bannerEnabled": { "type": "boolean" },
+        "bannerTitle": { "type": "string" },
+        "bannerMessage": { "type": "string" },
+        "scienceTipTitle": { "type": "string" },
+        "scienceTipBody": { "type": "string" },
+        "latestVersionCode": { "type": "integer" },
+        "latestVersionName": { "type": "string" },
+        "updateNotes": { "type": "string" },
+        "playStoreUrl": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private athlete profile and preferences."
+    },
+    "/users/{userId}/days/{dateId}": {
+      "schema": { "$ref": "#/entities/DailyLog" },
+      "description": "Daily nutrition and hydration logs."
+    },
+    "/users/{userId}/weights/{weightId}": {
+      "schema": { "$ref": "#/entities/WeightEntry" },
+      "description": "Weigh-in history."
+    },
+    "/users/{userId}/grocery/{itemId}": {
+      "schema": { "$ref": "#/entities/GroceryState" },
+      "description": "Weekly shopping checklist item states."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "AI Doctor conversation history."
+    },
+    "/users/{userId}/customSports/{sportDocId}": {
+      "schema": { "$ref": "#/entities/CustomSport" },
+      "description": "Learned custom sports metadata."
+    },
+    "/users/{userId}/customSwaps/{swapDocId}": {
+      "schema": { "$ref": "#/entities/CustomSwap" },
+      "description": "Learned custom ingredient swap rules."
+    },
+    "/users/{userId}/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/UserFeedback" },
+      "description": "User likes/dislikes for swaps and doctor tips."
+    },
+    "/coachLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/CoachLink" },
+      "description": "Explicitly linked coach-athlete telemetry records."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/RemoteAppConfig" },
+      "description": "Read-only global remote app configuration (admin-managed)."
+    }
+  }
+}

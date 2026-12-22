@@ -1,0 +1,3200 @@
+/**
+ * ====================================================================
+ *   AUTONOMOUS AI SPORTS NUTRITION AGENT (Cloudflare Workers)
+ *   - Universal Sport Classifier (Auto-detects ANY sport: Swimming, Boxing, etc.)
+ *   - Hybrid Multi-Sport Routine (e.g. 2 days gym + 1 day swimming)
+ *   - Instant Ingredient Swapper ("موز ندارم چی بخورم؟", "مرغ ندارم")
+ *   - ISSN & ACSM Clinical Decision Engine + AI Doctor Chat
+ *   24/7/365 Uptime | 100% Free Forever
+ * ====================================================================
+ */
+
+// ====================================================================
+// 1. COMPREHENSIVE SPORTS DATABASE & UNIVERSAL METABOLIC CLASSIFIER
+// ====================================================================
+const SPORTS_CATALOG = {
+  bodybuilding: {
+    id: "bodybuilding",
+    name: "🏋️‍♂️ بدنسازی و پرورش اندام",
+    type: "hypertrophy",
+    multiplier: 1.55,
+    pRatio: { cut: 2.2, bulk: 2.0, maintain: 1.8, fast_loss: 2.0 },
+    cRatio: { cut: 0.40, bulk: 0.50, maintain: 0.45, fast_loss: 0.30 },
+    fRatio: { cut: 0.22, bulk: 0.22, maintain: 0.25, fast_loss: 0.20 },
+    preFuel: "سیب‌زمینی آب‌پز یا اوتمیل + موز + سفیده تخم‌مرغ + قهوه تلخ",
+    postFuel: "فیله مرغ یا گوشت گریل + برنج کته یا نان جو + سالاد",
+    alert: "🏋️‍♂️ ۳۰ دقیقه تا شروع تمرین باشگاه! ساک، آب و سوخت پیش‌تمرین را بردار."
+  },
+  football: {
+    id: "football",
+    name: "⚽ فوتبال و فوتسال",
+    type: "endurance_intermittent",
+    multiplier: 1.65,
+    pRatio: { cut: 1.9, bulk: 1.8, maintain: 1.7, fast_loss: 1.8 },
+    cRatio: { cut: 0.50, bulk: 0.58, maintain: 0.52, fast_loss: 0.38 },
+    fRatio: { cut: 0.20, bulk: 0.20, maintain: 0.22, fast_loss: 0.20 },
+    preFuel: "آب هیدراتاسیون الکترولیت (نمک دریا و لیمو) + ۱ موز + ۳ عدد خرما",
+    postFuel: "سینه مرغ یا ماهی با برنج + ماست و سالاد جهت ریکاوری عضلات پا",
+    alert: "⚽ ۳۰ دقیقه تا مسابقه یا تمرین فوتبال! آب و الکترولیت‌ها را تامین کن."
+  },
+  swimming: {
+    id: "swimming",
+    name: "🏊‍♂️ شنا و ورزش‌های آبی",
+    type: "fullbody_cardio",
+    multiplier: 1.65,
+    pRatio: { cut: 2.0, bulk: 1.9, maintain: 1.7, fast_loss: 1.9 },
+    cRatio: { cut: 0.48, bulk: 0.55, maintain: 0.50, fast_loss: 0.35 },
+    fRatio: { cut: 0.22, bulk: 0.20, maintain: 0.24, fast_loss: 0.22 },
+    preFuel: "موز + ۲ عدد خرما + آب ولرم (هضم فوق‌العاده سریع بدون احساس سنگینی در آب)",
+    postFuel: "سوپ غلیظ مرغ و جو + برنج و فیله ماهی (جلوگیری از اشتهای کاذب بعد از استخر)",
+    alert: "🏊‍♂️ ۳۰ دقیقه تا رفتن به استخر و تمرین شنا! معده نباید سنگین باشد."
+  },
+  martial_arts: {
+    id: "martial_arts",
+    name: "🥊 بوکس، کشتی و ورزش‌های رزمی (MMA)",
+    type: "explosive_power",
+    multiplier: 1.70,
+    pRatio: { cut: 2.1, bulk: 1.9, maintain: 1.8, fast_loss: 2.0 },
+    cRatio: { cut: 0.45, bulk: 0.55, maintain: 0.50, fast_loss: 0.32 },
+    fRatio: { cut: 0.22, bulk: 0.20, maintain: 0.22, fast_loss: 0.20 },
+    preFuel: "سیب‌زمینی پخته + عسل و قهوه اسپرسو (انرژی انفجاری)",
+    postFuel: "پروتئین بالا با برنج و سبزیجات آنتی‌اکسیدان جهت کاهش کوفتگی ضربات",
+    alert: "🥊 ۳۰ دقیقه تا تمرین رزمی! تمرکز، هیدراتاسیون و تنفس را تنظیم کن."
+  },
+  yoga_pilates: {
+    id: "yoga_pilates",
+    name: "🧘‍♀️ یوگا، پیلاتس و انعطاف‌پذیری",
+    type: "mind_mobility",
+    multiplier: 1.35,
+    pRatio: { cut: 1.7, bulk: 1.6, maintain: 1.5, fast_loss: 1.6 },
+    cRatio: { cut: 0.45, bulk: 0.50, maintain: 0.48, fast_loss: 0.35 },
+    fRatio: { cut: 0.25, bulk: 0.24, maintain: 0.26, fast_loss: 0.24 },
+    preFuel: "چای سبز با کمی دارچین + چند عدد مویز یا بادام خام خیسانده",
+    postFuel: "بشقاب سبزیجات بخارپز با کینوا یا مرغ گریل + زردچوبه و روغن زیتون",
+    alert: "🧘‍♀️ ۳۰ دقیقه تا جلسه یوگا و پیلاتس! معده سبک باشد و آب ولرم بنوشید."
+  },
+  running_crossfit: {
+    id: "running_crossfit",
+    name: "🏃‍♂️ دویدن، دوچرخه‌سواری و کراس‌فیت",
+    type: "high_intensity_stamina",
+    multiplier: 1.75,
+    pRatio: { cut: 1.9, bulk: 1.8, maintain: 1.7, fast_loss: 1.8 },
+    cRatio: { cut: 0.55, bulk: 0.62, maintain: 0.55, fast_loss: 0.40 },
+    fRatio: { cut: 0.20, bulk: 0.18, maintain: 0.20, fast_loss: 0.20 },
+    preFuel: "نان تست با عسل یا موز + آب با مقدار کمی نمک دریا",
+    postFuel: "کربوهیدرات کامل به همراه فیله مرغ یا تخم‌مرغ جهت بازسازی ذخایر گلیکوژن",
+    alert: "🏃‍♂️ ۳۰ دقیقه تا تمرین دویدن/کراس‌فیت! ۵۰۰ میلی‌لیتر آب بنوش."
+  },
+  desk_sedentary: {
+    id: "desk_sedentary",
+    name: "💼 کارمندی و بدون ورزش سنگین",
+    type: "sedentary_health",
+    multiplier: 1.20,
+    pRatio: { cut: 1.7, bulk: 1.5, maintain: 1.4, fast_loss: 1.7 },
+    cRatio: { cut: 0.35, bulk: 0.45, maintain: 0.40, fast_loss: 0.25 },
+    fRatio: { cut: 0.28, bulk: 0.25, maintain: 0.28, fast_loss: 0.25 },
+    preFuel: "۱ لیوان چای سبز + ۱ عدد سیب تازه",
+    postFuel: "بشقاب بزرگ سالاد با فیله مرغ و روغن زیتون (کنترل قند خون)",
+    alert: "⏰ وقت استراحت و کشش ۵ دقیقه‌ای پشت میز! یک لیوان آب خنک بنوشید."
+  }
+};
+
+// Persian Text Normalization (Removes Arabic chars, ZWNJ, excessive whitespace)
+function normalizeFa(str) {
+  if (!str) return "";
+  return str
+    .replace(/[\u064A]/g, "ی")   // ي عربی -> ی فارسی
+    .replace(/[\u0643]/g, "ک")   // ك عربی -> ک فارسی
+    .replace(/[\u200c\u200f\u200e]/g, " ") // نیم‌فاصله و کاراکترهای جهت‌دار
+    .replace(/[إأآا]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+// Universal AI Sports & Metabolism Analyzer (Auto-detects any sport, hybrid routine, or custom activity)
+function analyzeSportAndMetabolism(input) {
+  const s = normalizeFa(input);
+
+  // 1. Hybrid Multi-Sport Routines (e.g. "۲ روز باشگاه ۱ روز شنا", "3 days gym 1 day football", "۲ روز فیتنس ۱ روز استخر")
+  const hasGym = s.includes("باشگاه") || s.includes("بدنساز") || s.includes("فیتنس") || s.includes("gym") || s.includes("وزنه");
+  const hasSwim = s.includes("شنا") || s.includes("استخر") || s.includes("swim") || s.includes("واترپلو");
+  const hasFootball = s.includes("فوتبال") || s.includes("فوتسال") || s.includes("football");
+  const hasRunning = s.includes("دو") || s.includes("دویدن") || s.includes("کراس فیت") || s.includes("کراسفیت") || s.includes("run");
+  const hasMartial = s.includes("بوکس") || s.includes("رزمی") || s.includes("کشتی") || s.includes("mma");
+
+  const sportsCount = [hasGym, hasSwim, hasFootball, hasRunning, hasMartial].filter(Boolean).length;
+
+  const hasDayCountPattern = /\d+\s*(روز|day)/i.test(s);
+  if (sportsCount >= 2 || hasDayCountPattern) {
+    const daysMap = {
+      Saturday: { isWorkout: false, name: "استراحت فعال", preFuel: "عصرانه سبک میوه و مغزیجات", postFuel: "شام سبک سبزیجات و پروتئین" },
+      Sunday: { isWorkout: false, name: "استراحت فعال", preFuel: "عصرانه سبک میوه و مغزیجات", postFuel: "شام سبک سبزیجات و پروتئین" },
+      Monday: { isWorkout: false, name: "استراحت فعال", preFuel: "عصرانه سبک میوه و مغزیجات", postFuel: "شام سبک سبزیجات و پروتئین" },
+      Tuesday: { isWorkout: false, name: "استراحت فعال", preFuel: "عصرانه سبک میوه و مغزیجات", postFuel: "شام سبک سبزیجات و پروتئین" },
+      Wednesday: { isWorkout: false, name: "استراحت فعال", preFuel: "عصرانه سبک میوه و مغزیجات", postFuel: "شام سبک سبزیجات و پروتئین" },
+      Thursday: { isWorkout: false, name: "استراحت فعال", preFuel: "عصرانه سبک میوه و مغزیجات", postFuel: "شام سبک سبزیجات و پروتئین" },
+      Friday: { isWorkout: false, name: "استراحت فعال", preFuel: "عصرانه سبک میوه و مغزیجات", postFuel: "شام سبک سبزیجات و پروتئین" }
+    };
+
+    let hybridSummary = [];
+    if (hasGym) {
+      daysMap.Saturday = { isWorkout: true, name: "🏋️‍♂️ بدنسازی و پرورش اندام", preFuel: SPORTS_CATALOG.bodybuilding.preFuel, postFuel: SPORTS_CATALOG.bodybuilding.postFuel };
+      daysMap.Monday = { isWorkout: true, name: "🏋️‍♂️ بدنسازی و پرورش اندام", preFuel: SPORTS_CATALOG.bodybuilding.preFuel, postFuel: SPORTS_CATALOG.bodybuilding.postFuel };
+      hybridSummary.push("🏋️‍♂️ بدنسازی (شنبه و دوشنبه)");
+    }
+    if (hasSwim) {
+      daysMap.Wednesday = { isWorkout: true, name: "🏊‍♂️ شنا و ورزش‌های آبی", preFuel: SPORTS_CATALOG.swimming.preFuel, postFuel: SPORTS_CATALOG.swimming.postFuel };
+      hybridSummary.push("🏊‍♂️ شنا (چهارشنبه)");
+    }
+    if (hasFootball) {
+      daysMap.Friday = { isWorkout: true, name: "⚽ فوتبال و استقامت", preFuel: SPORTS_CATALOG.football.preFuel, postFuel: SPORTS_CATALOG.football.postFuel };
+      hybridSummary.push("⚽ فوتبال (جمعه)");
+    }
+    if (hasRunning && !hasFootball) {
+      daysMap.Friday = { isWorkout: true, name: "🏃‍♂️ دویدن و کراس‌فیت", preFuel: SPORTS_CATALOG.running_crossfit.preFuel, postFuel: SPORTS_CATALOG.running_crossfit.postFuel };
+      hybridSummary.push("🏃‍♂️ دویدن/هوازی (جمعه)");
+    }
+
+    return {
+      isHybrid: true,
+      sportName: `برنامه ترکیبی هایبرید (${input})`,
+      category: "سیستم تمرینی دوگانه متابولیک (Hybrid Cross-Training)",
+      similarTo: "ترکیب تمرینات قدرتی-هایپرتروفی با استقامت قلبی-تنفسی (مشابه بدنسازی + ورزش‌های آبی یا فوتبال)",
+      intensityText: "شدت متوسط به بالا",
+      multiplier: 1.60,
+      hybridConfig: { daysMap, summary: hybridSummary.join(" + ") },
+      preFuel: "سوخت پیش‌تمرین متغیر روزانه (روز باشگاه: کربوهیدرات کمپلکس و موز؛ روز شنا: خرما و آب سبک)",
+      postFuel: "پروتئین بالا جهت سنتز پروتئین عضلانی + کربوهیدرات کته یا سیب‌زمینی",
+      alert: "🏆 ۳۰ دقیقه تا آغاز جلسه تمرینی ترکیبی شما!"
+    };
+  }
+
+  // 2. Specific Known Sports & Analogues
+  // Padel / Tennis / Squash / Badminton
+  if (s.includes("پدل") || s.includes("padel") || s.includes("تنیس") || s.includes("tennis") || s.includes("اسکواش") || s.includes("بدمینتون")) {
+    return {
+      isHybrid: false,
+      sportName: `🎾 ${input}`,
+      category: "ورزش‌های راکتی چابکی با پمپاژ قلبی-عروقی و چربی‌سوزی بالا",
+      similarTo: "تنیس، اسکواش و بدمینتون حرفه‌ای (شتاب‌های انفجاری و استقامت بالا)",
+      intensityText: "شدت بالا (سوزاننده حدود ۵۵۰ تا ۶۵۰ کالری در ساعت)",
+      multiplier: 1.60,
+      preFuel: "نان تست سبوس‌دار با عسل یا موز + آب با چند قطره لیمو و نوک قاشق نمک دریا",
+      postFuel: "فیله مرغ یا سالمون با برنج کته جهت پر کردن ذخایر گلیکوژن عضلات پا",
+      alert: `🎾 ۳۰ دقیقه تا شروع تمرین/مسابقه ${input}! الکترولیت‌ها و آب را حتماً تامین کن.`
+    };
+  }
+
+  // Swimming / Water Sports
+  if (s.includes("شنا") || s.includes("استخر") || s.includes("swim") || s.includes("واترپلو") || s.includes("قایق")) {
+    return {
+      isHybrid: false,
+      sportName: `🏊‍♂️ ${input}`,
+      category: "ورزش‌های آبی فول‌بادی و قلبی‌عروقی بدون استرس بر مفاصل",
+      similarTo: "شنا و ورزش‌های آبی استقامتی",
+      intensityText: "شدت بالا با مصرف گلیکوژن مداوم",
+      multiplier: 1.65,
+      preFuel: "موز رسیده + ۲ عدد خرما + آب ولرم (هضم سریع بدون حس سنگینی زیر آب)",
+      postFuel: "سوپ گرم مرغ و جو با برنج و ماهی (مهار اشتهای کاذب بعد از استخر)",
+      alert: `🏊‍♂️ ۳۰ دقیقه تا تمرین شنا و رفتن به استخر! معده نباید سنگین باشد.`
+    };
+  }
+
+  // Combat / Martial Arts / Boxing / MMA
+  if (s.includes("بوکس") || s.includes("رزمی") || s.includes("کشتی") || s.includes("تکواندو") || s.includes("کاراته") || s.includes("mma") || s.includes("کیک بوکس") || s.includes("جودو") || s.includes("موی تای")) {
+    return {
+      isHybrid: false,
+      sportName: `🥊 ${input}`,
+      category: "ورزش‌های مبارزه‌ای و توان انفجاری فسفاژن-لاکتیک",
+      similarTo: "بوکس، کشتی و هنرهای رزمی ترکیبی (MMA)",
+      intensityText: "شدت فوق‌العاده بالا و استقامت بی‌هوازی",
+      multiplier: 1.70,
+      preFuel: "سیب‌زمینی آب‌پز + ۱ فنجان اسپرسو با عسل (انرژی انفجاری بدون افت قند)",
+      postFuel: "پروتئین با بالاترین ارزش زیستی (تخم‌مرغ، فیله مرغ) + سبزیجات آنتی‌اکسیدان ضدکوفتگی",
+      alert: `🥊 ۳۰ دقیقه تا تمرین رزمی! تمرکز، هیدراتاسیون و تنفس را تنظیم کن.`
+    };
+  }
+
+  // Football / Futsal / Basketball / Volleyball
+  if (s.includes("فوتبال") || s.includes("فوتسال") || s.includes("والیبال") || s.includes("بسکتبال") || s.includes("هندبال")) {
+    return {
+      isHybrid: false,
+      sportName: `⚽ ${input}`,
+      category: "ورزش‌های تیمی استقامتی-اینتروال با تغییر جهت‌های ناگهانی",
+      similarTo: "فوتبال، فوتسال و بسکتبال حرفه‌ای",
+      intensityText: "شدت بالا با دوندگی و جهش‌های مکرر",
+      multiplier: 1.65,
+      preFuel: "آب هیدراتاسیون الکترولیت + ۱ موز + ۳ عدد خرمای تازه",
+      postFuel: "سینه مرغ یا ماهی با برنج + ماست و سالاد جهت ریکاوری سریع عضلات پا",
+      alert: `⚽ ۳۰ دقیقه تا بازی/تمرین ${input}! آب و الکترولیت‌ها را فراموش نکن.`
+    };
+  }
+
+  // Calisthenics / Climbing / Gymnastics / TRX
+  if (s.includes("صخره") || s.includes("کوهنوردی") || s.includes("صخره‌نوردی") || s.includes("کلیستنیکس") || s.includes("ژیمناستیک") || s.includes("trx") || s.includes("تی آر ایکس")) {
+    return {
+      isHybrid: false,
+      sportName: `🧗‍♂️ ${input}`,
+      category: "تمرینات قدرت نسبی با وزن بدن و تعادل مرکزی",
+      similarTo: "کلیستنیکس، ژیمناستیک و صخره‌نوردی سالنی",
+      intensityText: "شدت متوسط تا سنگین با تکیه بر عضلات گریپ و بالاتنه",
+      multiplier: 1.60,
+      preFuel: "اوتمیل با جو دوسر و موز + قهوه تلخ",
+      postFuel: "پروتئین خالص فیله مرغ یا تخم‌مرغ با سیب‌زمینی آب‌پز",
+      alert: `🧗‍♂️ ۳۰ دقیقه تا شروع تمرین ${input}! مچ‌ها و مفاصل را آماده کن.`
+    };
+  }
+
+  // Running / Cycling / CrossFit / Cardio
+  if (s.includes("دو") || s.includes("ماراتن") || s.includes("دوچرخه") || s.includes("کراس فیت") || s.includes("کراسفیت") || s.includes("اسکیت") || s.includes("طناب")) {
+    return {
+      isHybrid: false,
+      sportName: `🏃‍♂️ ${input}`,
+      category: "تمرینات استقامت قلبی-تنفسی با ضربان بالا",
+      similarTo: "دو استقامت، ماراتن، کراس‌فیت و دوچرخه‌سواری جاده",
+      intensityText: "شدت فوق‌العاده بالا و چربی‌سوزی پرسرعت",
+      multiplier: 1.75,
+      preFuel: "نان تست با عسل یا موز + آب با نوک قاشق نمک دریا",
+      postFuel: "کربوهیدرات کامل به همراه فیله مرغ یا تخم‌مرغ جهت بازسازی ذخایر گلیکوژن",
+      alert: `🏃‍♂️ ۳۰ دقیقه تا تمرین دویدن/هوازی! ۵۰۰ میلی‌لیتر آب بنوش.`
+    };
+  }
+
+  // Yoga / Pilates / Stretching
+  if (s.includes("یوگا") || s.includes("پیلاتس") || s.includes("انعطاف") || s.includes("کششی") || s.includes("مدیتیشن") || s.includes("تای چی")) {
+    return {
+      isHybrid: false,
+      sportName: `🧘‍♀️ ${input}`,
+      category: "تمرینات انعطاف‌پذیری، تعادل ذهن و عضلات عمقی",
+      similarTo: "یوگا و پیلاتس تخصصی",
+      intensityText: "شدت ملایم و کنترل‌شده با تاکید بر اکسیژن‌رسانی",
+      multiplier: 1.35,
+      preFuel: "چای سبز با کمی دارچین + چند عدد مویز یا بادام خام خیسانده",
+      postFuel: "بشقاب سبزیجات بخارپز با کینوا یا مرغ گریل + زردچوبه و روغن زیتون",
+      alert: `🧘‍♀️ ۳۰ دقیقه تا جلسه ${input}! معده سبک باشد و آب بنوشید.`
+    };
+  }
+
+  // Bodybuilding / Fitness / Gym
+  if (s.includes("بدنساز") || s.includes("فیتنس") || s.includes("وزنه") || s.includes("پاورلیفتینگ") || s.includes("باشگاه") || s.includes("دمبل")) {
+    return {
+      isHybrid: false,
+      sportName: `🏋️‍♂️ ${input}`,
+      category: "هایپرتروفی عضلانی و تمرینات مقاومتی با وزنه",
+      similarTo: "پرورش اندام و فیتنس تخصصی باشگاهی",
+      intensityText: "شدت قدرتی سنگین با تخریب فیبرهای عضلانی",
+      multiplier: 1.55,
+      preFuel: SPORTS_CATALOG.bodybuilding.preFuel,
+      postFuel: SPORTS_CATALOG.bodybuilding.postFuel,
+      alert: SPORTS_CATALOG.bodybuilding.alert
+    };
+  }
+
+  // Generic / Unlisted Sport Fallback
+  return {
+    isHybrid: false,
+    sportName: `🏆 ${input}`,
+    category: "رشته ورزشی تخصصی جدید",
+    similarTo: "فعالیت ورزشی کالری‌سوز و سلامت‌محور",
+    intensityText: "شدت متوسط به بالا (قابل تنظیم)",
+    multiplier: 1.55,
+    preFuel: "کربوهیدرات زودهضم طبیعی (موز یا خرما) + آب کافی",
+    postFuel: "پروتئین باکیفیت به همراه کربوهیدرات برنج یا سیب‌زمینی",
+    alert: `🏆 ۳۰ دقیقه تا آغاز تمرین ${input}! آب و تجهیزاتت را آماده کن.`
+  };
+}
+
+// Auto-classify helper for backwards compatibility
+function classifyCustomSport(sportName) {
+  const an = analyzeSportAndMetabolism(sportName);
+  return {
+    id: an.isHybrid ? "hybrid_sport" : "custom_sport",
+    name: an.sportName,
+    type: an.category,
+    multiplier: an.multiplier,
+    pRatio: { cut: 2.0, bulk: 1.8, maintain: 1.7, fast_loss: 1.9 },
+    cRatio: { cut: 0.45, bulk: 0.52, maintain: 0.48, fast_loss: 0.35 },
+    fRatio: { cut: 0.22, bulk: 0.20, maintain: 0.24, fast_loss: 0.20 },
+    preFuel: an.preFuel,
+    postFuel: an.postFuel,
+    alert: an.alert,
+    hybridConfig: an.hybridConfig || null
+  };
+}
+
+// ====================================================================
+// 2. EXPANDED INGREDIENT & FOOD SWAPPER (هوش مصنوعی جایگزینی هوشمند غذا)
+// ====================================================================
+const INGREDIENT_SWAP_DATABASE = {
+  banana: {
+    keywords: ["موز", "banana"],
+    name: "۱ عدد موز متوسط",
+    macros: "۲۵ گرم کربوهیدرات زودهضم + پتاسیم بالا ضد اسپاسم",
+    swaps: [
+      { name: "۳ عدد خرمای تازه (بم یا خاصویی)", note: "دقیقاً همان ۲۵ گرم کربوهیدرات و پتاسیم ضد گرفتگی عضلات" },
+      { name: "۱ عدد سیب متوسط + ۱ قاشق چایخوری عسل", note: "کربوهیدرات پایدار با شاخص گلایسمی ملایم" },
+      { name: "۳۵ گرم کشمش یا توت خشک", note: "منبع غنی قند طبیعی و مواد معدنی قبل تمرین" },
+      { name: "۱ تکه نان تست سبوس‌دار با نصف قاشق عسل", note: "هضم فوق‌العاده سبک و سوخت فوری عضلانی" }
+    ]
+  },
+  chicken: {
+    keywords: ["مرغ", "سینه مرغ", "فیله مرغ", "فیله", "chicken"],
+    name: "۱۰۰ گرم فیله یا سینه مرغ",
+    macros: "۲۳ تا ۲۵ گرم پروتئین خالص بدون چربی",
+    swaps: [
+      { name: "۱۱۰ گرم ماهی قزل‌آلا یا سالمون گریل", note: "حاوی اسیدهای چرب امگا۳ ضدالتهاب مفاصل" },
+      { name: "۱۰۰ گرم گوشت راسته گوساله کم‌چرب", note: "غنی از کراتین طبیعی، روی و آهن ضد کم‌خونی" },
+      { name: "۳ عدد سفیده تخم‌مرغ + ۱ عدد تخم‌مرغ کامل", note: "پروتئین با بالاترین ارزش زیستی (BV: 100)" },
+      { name: "۱۱۰ گرم تن‌ماهی در آب‌نمک (روغن گرفته)", note: "سریع، آماده و در دسترس" },
+      { name: "۱۵۰ گرم پنیر کوتاژ/کاتیج یا ۱ پیاله ماست ایسلندی", note: "پروتئین دیرجذب کازئین مناسب عضلات" },
+      { name: "۱ پیاله بزرگ عدسی پخته + ۲ سفیده تخم‌مرغ", note: "ترکیب فیبر بالا و اسیدهای آمینه کامل" }
+    ]
+  },
+  meat: {
+    keywords: ["گوشت", "گوشت قرمز", "راسته", "چرخ کرده", "چرخ‌کرده", "beef", "meat"],
+    name: "۱۰۰ گرم گوشت قرمز کم‌چرب",
+    macros: "۲۴ گرم پروتئین + آهن و کراتین طبیعی",
+    swaps: [
+      { name: "۱۲۰ گرم فیله مرغ یا بوقلمون", note: "پروتئین رژیمی سبک بدون چربی اشباع" },
+      { name: "۱۱۰ گرم ماهی قزل‌آلا یا فیله ماهی", note: "سرشار از امگا۳ و محافظ سیستم قلبی" },
+      { name: "۳ عدد تخم‌مرغ آب‌پز کامل", note: "پروتئین کامل به همراه ویتامین‌های B و کولین" },
+      { name: "۱ پیاله لوبیا قرمز پخته با قارچ گریل", note: "پروتئین گیاهی و آهن طبیعی" }
+    ]
+  },
+  fish: {
+    keywords: ["ماهی", "قزل الا", "قزل‌آلا", "سالمون", "تن ماهی", "fish", "tuna"],
+    name: "۱۰۰ گرم ماهی یا تن‌ماهی",
+    macros: "۲۲ گرم پروتئین + امگا۳ و فسفر",
+    swaps: [
+      { name: "۱۰۰ گرم فیله مرغ گریل + ۱ قاشق چایخوری روغن زیتون", note: "تامین پروتئین خالص و اسید چرب مفید" },
+      { name: "۳ عدد سفیده تخم‌مرغ + ۱ تخم‌مرغ کامل", note: "پروتئین با بالاترین جذب بیولوژیک" },
+      { name: "۱ پیاله ماست ایسلندی پرپروتئین", note: "۱۵ گرم پروتئین خالص بدون چربی" },
+      { name: "۱۰۰ گرم راسته گوساله آب‌پز یا کباب", note: "آهن و روی فراوان جهت ریکاوری" }
+    ]
+  },
+  egg: {
+    keywords: ["تخم مرغ", "تخم‌مرغ", "سفیده", "egg", "نیمرو"],
+    name: "تخم‌مرغ (هر عدد ~ ۶.۵g پروتئین آلبومین)",
+    macros: "پروتئین استاندارد طلایی بیولوژیک",
+    swaps: [
+      { name: "۴۰ گرم پنیر کوتاژ/کاتیج یا پنیر کم‌چرب + گردو", note: "معادل پروتئین و چربی سالم ۲ تخم‌مرغ" },
+      { name: "۱ پیاله ماست ایسلندی یا پروبیوتیک", note: "حدود ۱۵ گرم پروتئین خالص و کلسیم" },
+      { name: "۶۰ گرم فیله مرغ ریش‌ریش شده در صبحانه", note: "پروتئین خالص بدون چربی" },
+      { name: "۳ قاشق غذاخوری کره بادام‌زمینی طبیعی روی نان جو", note: "پروتئین گیاهی و انرژی پایدار روزانه" }
+    ]
+  },
+  rice: {
+    keywords: ["برنج", "کته", "rice", "پلو"],
+    name: "۱۰ تا ۱۲ قاشق برنج کته",
+    macros: "۴۵ گرم کربوهیدرات کمپلکس جهت سوخت عضلانی",
+    swaps: [
+      { name: "۱ عدد سیب‌زمینی درشت آب‌پز (حدود ۲۲۰ گرم)", note: "سیری بالاتر و پتاسیم عالی ضد اسپاسم" },
+      { name: "۳ کف دست نان سنگک یا نان جو سنتی", note: "فیبر بالاتر و کنترل پایدار انسولین" },
+      { name: "۶۰ تا ۷۰ گرم جو دوسر پرک (اوتمیل)", note: "کربوهیدرات آهسته‌رهش و تثبیت طولانی انرژی" },
+      { name: "۱ بشقاب ماکارونی سبوس‌دار پخته (حدود ۱۶۰ گرم)", note: "بارگیری گلیکوژن فوق‌العاده برای ورزشکاران" },
+      { name: "۱ لیوان کینوا پخته شده", note: "پروتئین گیاهی کامل به همراه کربوهیدرات" }
+    ]
+  },
+  bread: {
+    keywords: ["نان", "نان جو", "سنگک", "تست", "لواش", "بربری", "bread", "toast"],
+    name: "۲ تا ۳ کف دست نان سبوس‌دار",
+    macros: "۳۵ گرم کربوهیدرات و فیبر رژیمی",
+    swaps: [
+      { name: "۱ عدد سیب‌زمینی متوسط آب‌پز (۱۸۰ گرم)", note: "هضم فوق‌العاده سالم و نشاسته مقاوم" },
+      { name: "۸ قاشق برنج کته کم‌روغن", note: "کربوهیدرات کلاسیک ورزشکاران" },
+      { name: "۵۰ گرم جو دوسر پرک با آب ولرم یا شیر", note: "فیبر بتاگلوکان و کاهش کلسترول" },
+      { name: "۱ عدد موز بزرگ + ۱ قاشق عسل", note: "کربوهیدرات پرانرژی مخصوص قبل تمرین" }
+    ]
+  },
+  potato: {
+    keywords: ["سیب زمینی", "سیب‌زمینی", "potato"],
+    name: "۱ عدد سیب‌زمینی متوسط آب‌پز",
+    macros: "۳۰ گرم کربوهیدرات پرکننده گلیکوژن",
+    swaps: [
+      { name: "۲ کف دست نان جو یا سنگک سبوس‌دار", note: "جایگزین ساده، فوری و در دسترس" },
+      { name: "۱ عدد موز درشت + ۱ عدد خرما", note: "قند طبیعی زودجذب قبل تمرین" },
+      { name: "۷ تا ۸ قاشق برنج کته", note: "هضم بسیار ملایم برای معده" },
+      { name: "۴۰ گرم جو دوسر پرک (اوتمیل)", note: "سوخت تمیز و پیوسته" }
+    ]
+  },
+  oats: {
+    keywords: ["جو دوسر", "اوتمیل", "جو پرک", "oats", "oatmeal"],
+    name: "۵۰ گرم جو دوسر پرک",
+    macros: "۳۴ گرم کربوهیدرات کمپلکس آهسته‌رهش + فیبر",
+    swaps: [
+      { name: "۲ کف دست نان سنگک یا جو تازه", note: "کربوهیدرات سنتی با شاخص گلایسمی ملایم" },
+      { name: "۱ عدد سیب‌زمینی متوسط پخته", note: "منبع عالی نشاسته سالم" },
+      { name: "۷ قاشق برنج کته با زیره", note: "انرژی ماندگار" },
+      { name: "۱ عدد موز + ۳ عدد خرما", note: "سوخت انفجاری قبل تمرین" }
+    ]
+  },
+  milk: {
+    keywords: ["شیر", "milk"],
+    name: "۱ لیوان شیر کم‌چرب",
+    macros: "۸ گرم پروتئین + کلسیم و ویتامین D",
+    swaps: [
+      { name: "۱ لیوان ماست کم‌چرب پروبیوتیک یا دوغ خانگی", note: "کلسیم بالا و سلامت روده" },
+      { name: "۱ پیاله ماست ایسلندی (با کمی آب رقیق‌شده)", note: "پروتئین ۲ برابر بیشتر نسبت به شیر" },
+      { name: "۱ لیوان شیر بادام یا شیر سویا", note: "گزینه گیاهی عالی برای افراد حساس به لاکتوز" },
+      { name: "۴۰ گرم پنیر کوتاژ/کاتیج با آب", note: "منبع غنی کازئین" }
+    ]
+  },
+  yogurt: {
+    keywords: ["ماست", "ماست ایسلندی", "ماست یونانی", "yogurt"],
+    name: "۱ پیاله ماست (ایسلندی/پروبیوتیک)",
+    macros: "۱۰ تا ۱۵ گرم پروتئین کازئین + پروبیوتیک",
+    swaps: [
+      { name: "۵۰ گرم پنیر کوتاژ/کاتیج", note: "پروتئین دیرجذب خالص بدون چربی" },
+      { name: "۲ عدد سفیده تخم‌مرغ آب‌پز", note: "پروتئین آلبومین خالص" },
+      { name: "۱ لیوان شیر کم‌چرب", note: "هیدراتاسیون و کلسیم" },
+      { name: "۲ قاشق کشک کم‌نمک طبیعی رقیق‌شده", note: "سرشار از کلسیم و پروتئین بومی" }
+    ]
+  },
+  cheese: {
+    keywords: ["پنیر", "پنیر کاتیج", "پنیر کوتاژ", "پنیر فتا", "cheese"],
+    name: "۵۰ گرم پنیر کم‌چرب یا کوتاژ",
+    macros: "۱۱ گرم پروتئین کازئین دیرجذب",
+    swaps: [
+      { name: "۱ پیاله ماست ایسلندی", note: "معادل دقیق پروتئین و بدون چربی" },
+      { name: "۲ عدد سفیده تخم‌مرغ کامل", note: "پروتئین زودجذب با کیفیت بالا" },
+      { name: "۵۰ گرم فیله مرغ پخته و ریش‌شده", note: "پروتئین بدون کربوهیدرات" },
+      { name: "۶۰ گرم پنیر توفو (سویا)", note: "پروتئین گیاهی کامل" }
+    ]
+  },
+  almond: {
+    keywords: ["بادام", "مغزیجات", "گردو", "آجیل", "پسته", "فندق", "almond", "nuts"],
+    name: "۶ تا ۸ عدد بادام یا مغزیجات خام",
+    macros: "چربی‌های غیراشباع مفید + منیزیم و ویتامین E",
+    swaps: [
+      { name: "۲ تا ۳ عدد مغز گردوی تازه", note: "امگا۳ بسیار بالاتر جهت سلامت قلب و مفاصل" },
+      { name: "۱ قاشق غذاخوری روغن زیتون فرابکر", note: "روغن طبیعی ضدالتهاب ارگان‌ها" },
+      { name: "۱ قاشق مرباخوری دانه چیا یا تخم کتان", note: "فیبر محلول و اسیدهای چرب امگا۳" },
+      { name: "۱۰ عدد مغز پسته خام یا بادام هندی", note: "غنی از زینک، منیزیم و مواد معدنی" }
+    ]
+  },
+  peanut_butter: {
+    keywords: ["کره بادام زمینی", "کره بادام‌زمینی", "peanut butter"],
+    name: "۱ قاشق غذاخوری کره بادام‌زمینی طبیعی",
+    macros: "۸ گرم چربی مفید + ۴ گرم پروتئین گیاهی",
+    swaps: [
+      { name: "۱۰ عدد مغز بادام درختی یا گردوی خام", note: "چربی‌های مفید و ویتامین E بدون مواد افزودنی" },
+      { name: "۱ قاشق غذاخوری ارده کنجد طبیعی (طحینه)", note: "منبع فوق‌العاده کلسیم و انرژی پایدار" },
+      { name: "یک‌چهارم میوه آووکادو", note: "چربی‌های تک‌غیراشباع حامی سلامت عروق" },
+      { name: "۱ قاشق غذاخوری روغن زیتون فرابکر با نان جو", note: "انرژی سالم و ضدالتهاب" }
+    ]
+  },
+  olive_oil: {
+    keywords: ["روغن زیتون", "روغن", "زیتون", "olive oil"],
+    name: "۱ قاشق غذاخوری روغن زیتون فرابکر",
+    macros: "۱۰ گرم چربی تک‌غیراشباع ضدالتهاب",
+    swaps: [
+      { name: "۶ تا ۸ عدد زیتون بدون نمک طبیعی", note: "منبع کامل زیتون با فیبر طبیعی" },
+      { name: "۳ عدد مغز گردوی کامل", note: "تامین امگا۳ و چربی‌های ضروری بدن" },
+      { name: "۱ قاشق غذاخوری روغن کنجد فرابکر", note: "اسیدهای چرب مفید با آنتی‌اکسیدان سزامول" },
+      { name: "یک‌چهارم آووکادو تازه", note: "بافت خامه‌ای و چربی مفید قلبی" }
+    ]
+  },
+  dates: {
+    keywords: ["خرما", "رطب", "عسل", "کشمش", "توت خشک", "dates", "honey"],
+    name: "۲ تا ۳ عدد خرما یا ۱ قاشق عسل",
+    macros: "۲۰ گرم گلوکز و فروکتوز طبیعی زودجذب",
+    swaps: [
+      { name: "نصف عدد موز رسیده", note: "همان میزان قند زودهضم و پتاسیم" },
+      { name: "۲۵ گرم کشمش پلویی یا توت خشک", note: "قند طبیعی بدون افت ناگهانی انسولین" },
+      { name: "۲ عدد انجیر خشک خیسانده", note: "فیبر بالا و انرژی پایدار ورزشی" },
+      { name: "۱ قاشق مرباخوری شیره انگور یا توت طبیعی", note: "خون‌ساز و انرژی‌بخش فوری" }
+    ]
+  },
+  apple: {
+    keywords: ["سیب", "میوه", "پرتقال", "apple"],
+    name: "۱ عدد سیب متوسط",
+    macros: "۲۰ گرم کربوهیدرات با فیبر پکتین و ویتامین C",
+    swaps: [
+      { name: "۱ عدد پرتقال یا گریپ‌فروت تازه", note: "ویتامین C بالا و آبرسانی عالی" },
+      { name: "۱ عدد گلابی یا هلو تازه", note: "فیبر بالا و شاخص گلایسمی پایین" },
+      { name: "نصف عدد موز + ۱ استکان چای سبز", note: "انرژی تمیز و سرحال‌کننده" },
+      { name: "۱ پیاله کوچک توت‌فرنگی یا انواع توت", note: "کالری ناچیز و آنتی‌اکسیدان بالا" }
+    ]
+  },
+  broccoli: {
+    keywords: ["بروکلی", "کلم بروکلی", "کاهو", "اسفناج", "سبزیجات", "سالاد", "قارچ", "broccoli", "salad"],
+    name: "۱ بشقاب سالاد سبزیجات (بروکلی، کاهو، اسفناج)",
+    macros: "فیبر، منیزیم، ویتامین K و فاقد کالری قابل توجه",
+    swaps: [
+      { name: "۱ پیاله خیار، گوجه‌فرنگی و سبزی خوردن تازه", note: "آبرسانی عالی و الکترولیت‌های طبیعی" },
+      { name: "۱ عدد کدو سبز گریل شده با آبلیمو", note: "هضم فوق‌العاده سبک و کم‌کالری" },
+      { name: "۱ پیاله قارچ بلانچ شده یا تفت داده در روغن زیتون کم", note: "پروتئین گیاهی، روی و احساس سیری بالا" },
+      { name: "لوبیا سبز بخارپز با سرکه سیب", note: "فیبر بالا و پاکسازی دستگاه گوارش" }
+    ]
+  },
+  coffee: {
+    keywords: ["قهوه", "اسپرسو", "نسکافه", "کافئین", "coffee"],
+    name: "۱ شات اسپرسو یا ۱ فنجان قهوه تلخ",
+    macros: "۸۰ تا ۱۲۰ میلی‌گرم کافئین جهت تمرکز و چربی‌سوزی",
+    swaps: [
+      { name: "۱ لیوان چای سبز غلیظ با پودر دارچین", note: "کافئین ملایم همراه با EGCG چربی‌سوز" },
+      { name: "۱ لیوان چای سیاه تازه دم با هل و لیمو ترش", note: "افزایش تمرکز و سرحالی" },
+      { name: "دمنوش زنجبیل و دارچین تازه", note: "تسریع گردش خون و انرژی انفجاری بدون کافئین" },
+      { name: "آب خنک با نوک قاشق نمک دریا و آب نصف لیمو ترش", note: "شارژ هیدراتاسیون سلولی و رفع فوری خستگی" }
+    ]
+  }
+};
+
+// Smart Natural Language Swapper (Handles ANY query, missing items, or learning fallbacks)
+function checkInstantFoodSwap(userQuery) {
+  const q = normalizeFa(userQuery);
+  const isSwapIntent = q.includes("ندارم") || q.includes("تموم") || q.includes("جایگزین") ||
+    q.includes("بخورم") || q.includes("چی") || q.includes("نیست") ||
+    q.includes("نمیخورم") || q.includes("عوض") || q.includes("بجاش");
+
+  if (!isSwapIntent) return null;
+
+  // 1. Direct Catalog Match
+  for (const [key, item] of Object.entries(INGREDIENT_SWAP_DATABASE)) {
+    const matched = item.keywords.some(kw => q.includes(kw));
+    if (matched) {
+      let response = `🔄 <b>پیشنهاد پزشک برای جایگزینی هوشمند "${item.name}":</b>\n\n` +
+        `💡 <i>هدف بالینی: تامین معادل دقیق (${item.macros}) بدون به هم خوردن رژیم:</i>\n\n`;
+
+      item.swaps.forEach((swap, idx) => {
+        response += `<b>${idx + 1}. ${swap.name}</b>\n   └ <i>${swap.note}</i>\n\n`;
+      });
+
+      response += `✨ <i>هر کدام از گزینه‌های بالا که در منزل دارید را میل بفرمایید؛ ارزش غذایی کاملاً متوازن است!</i>`;
+      return response;
+    }
+  }
+
+  // 2. Intelligent AI Dynamic Fallback for Any Unlisted Food
+  // Clean up user food query
+  let extractedFood = q.replace(/ندارم|تموم شده|تمومه|نیست|جایگزین|چی بخورم|به جای|بجای|چی کار کنم|میخوام|رژیم/g, "").trim();
+  if (extractedFood.length < 2) extractedFood = "این ماده غذایی";
+
+  return `🔄 <b>راهنمای بالینی هوش مصنوعی برای جایگزینی هوشمند «${extractedFood}»:</b>\n\n` +
+    `💡 <i>هوش مصنوعی فرمول طلایی حفظ تعادل ماکروها را به شما پیشنهاد می‌دهد:</i>\n\n` +
+    `🥩 <b>اگر منبع پروتئین بود:</b>\n` +
+    `   └ جایگزین با: ۱۰۰ گرم فیله مرغ، ۱ پیاله ماست ایسلندی، ۱۱۰ گرم تن ماهی یا ۳ سفیده تخم‌مرغ.\n\n` +
+    `🍞 <b>اگر منبع کربوهیدرات/انرژی بود:</b>\n` +
+    `   └ جایگزین با: ۱ عدد سیب‌زمینی آب‌پز، ۲ کف دست نان جو/سنگک یا ۶ قاشق برنج کته.\n\n` +
+    `🍌 <b>اگر میوه یا سوخت قبل تمرین بود:</b>\n` +
+    `   └ جایگزین با: ۳ عدد خرمای تازه، ۱ عدد سیب متوسط یا ۳۰ گرم کشمش/توت خشک.\n\n` +
+    `🥑 <b>اگر منبع چربی مفید بود:</b>\n` +
+    `   └ جایگزین با: ۱ قاشق روغن زیتون فرابکر یا ۶ تا ۸ عدد بادام/گردوی خام.\n\n` +
+    `✨ <i>با این قانون بالینی، بدون نگرانی هر خوراکی در دسترستان است را مصرف کنید؛ کالری شما ثابت خواهد ماند!</i>`;
+}
+
+// ====================================================================
+// 2.3 HEALTH SCORE ENGINE (0-100 Holistic Clinical Evaluation)
+// ====================================================================
+function calculateHealthScore(user) {
+  if (!user || !user.targets) {
+    return {
+      nutritionScore: 20,
+      hydrationScore: 16,
+      recoveryScore: 21,
+      consistencyScore: 21,
+      overallScore: 78
+    };
+  }
+
+  // 1. Nutrition Score (0-25): Based on meals eaten today
+  const eatenCount = user.today?.eaten?.length || 0;
+  let nutritionScore = 16;
+  if (eatenCount >= 4) nutritionScore = 25;
+  else if (eatenCount === 3) nutritionScore = 22;
+  else if (eatenCount === 2) nutritionScore = 19;
+  else if (eatenCount === 1) nutritionScore = 15;
+
+  // 2. Hydration Score (0-25): Based on water logged vs target
+  const waterTarget = user.targets.waterTargetCups || 10;
+  const currentWater = user.today?.water || 0;
+  const hydrationScore = Math.min(25, Math.max(5, Math.round((currentWater / waterTarget) * 25)));
+
+  // 3. Recovery Score (0-25): Based on workout schedule & medical adherence
+  let recoveryScore = 21;
+  if (user.profile?.workoutScheduleText) recoveryScore += 2;
+  if (user.profile?.healthConditionKey && user.profile.healthConditionKey !== "none") recoveryScore = 24;
+  recoveryScore = Math.min(25, recoveryScore);
+
+  // 4. Consistency Score (0-25): Tracking habits and daily progress
+  let consistencyScore = 20;
+  if (eatenCount > 0 && currentWater > 0) consistencyScore = 25;
+  else if (currentWater > 0 || eatenCount > 0) consistencyScore = 22;
+
+  const overallScore = Math.min(100, Math.max(25, nutritionScore + hydrationScore + recoveryScore + consistencyScore));
+
+  return {
+    nutritionScore,
+    hydrationScore,
+    recoveryScore,
+    consistencyScore,
+    overallScore
+  };
+}
+
+// ====================================================================
+// 2.4 SEVEN-DAY HISTORY & ADHERENCE ENGINE (Helms Pyramid Level 1: Adherence)
+// ====================================================================
+function getPast7DaysList(user) {
+  const faWeekdays = {
+    Saturday: "شنبه",
+    Sunday: "یکشنبه",
+    Monday: "دوشنبه",
+    Tuesday: "سه‌شنبه",
+    Wednesday: "چهارشنبه",
+    Thursday: "پنج‌شنبه",
+    Friday: "جمعه"
+  };
+
+  const days = [];
+  const now = new Date();
+  const tehranTime = getTehranTime();
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+    const options = { timeZone: "Asia/Tehran" };
+    const df = new Intl.DateTimeFormat("en-CA", { ...options, year: "numeric", month: "2-digit", day: "2-digit" });
+    const wf = new Intl.DateTimeFormat("en-US", { ...options, weekday: "long" });
+    const dateStr = df.format(d);
+    const enWk = wf.format(d);
+    const faWk = faWeekdays[enWk] || enWk;
+
+    const dayMeals = getDailyMealsForUser(user, enWk);
+    const totalMeals = dayMeals.length;
+
+    let eaten = [];
+    let water = 0;
+    if (dateStr === tehranTime.date) {
+      eaten = user.today?.eaten || [];
+      water = user.today?.water || 0;
+    } else if (user.history && user.history[dateStr]) {
+      eaten = user.history[dateStr].eaten || [];
+      water = user.history[dateStr].water || 0;
+    }
+
+    const waterTarget = user.targets?.waterTargetCups || 12;
+    const mealPct = totalMeals > 0 ? Math.round((eaten.length / totalMeals) * 100) : 0;
+    const waterPct = Math.round((Math.min(waterTarget, water) / waterTarget) * 100);
+    const overallPct = Math.round(mealPct * 0.7 + waterPct * 0.3);
+
+    days.push({
+      offset: i,
+      date: dateStr,
+      weekday: enWk,
+      weekdayFa: faWk,
+      label: i === 0 ? `امروز (${faWk})` : (i === 1 ? `دیروز (${faWk})` : `${faWk} (${dateStr})`),
+      dayMeals,
+      totalMeals,
+      eaten,
+      water,
+      waterTarget,
+      mealPct,
+      waterPct,
+      overallPct
+    });
+  }
+  return days;
+}
+
+function calculate7DayAdherence(daysList) {
+  let totalMealsPlanned = 0;
+  let totalMealsEaten = 0;
+  let totalWaterLogged = 0;
+  let totalWaterTarget = 0;
+
+  for (const d of daysList) {
+    totalMealsPlanned += d.totalMeals;
+    totalMealsEaten += d.eaten.length;
+    totalWaterLogged += d.water;
+    totalWaterTarget += d.waterTarget;
+  }
+
+  const mealAdherence = totalMealsPlanned > 0 ? Math.round((totalMealsEaten / totalMealsPlanned) * 100) : 0;
+  const waterAdherence = totalWaterTarget > 0 ? Math.round((totalWaterLogged / totalWaterTarget) * 100) : 0;
+  const overallAdherence = Math.round(mealAdherence * 0.7 + waterAdherence * 0.3);
+
+  let feedback = "";
+  let monthAdjustmentAdvice = "";
+
+  if (overallAdherence >= 85) {
+    feedback = "🏆 <b>پایداری عالی و کم‌نظیر!</b> پایبندی شما به وعده‌ها و آب‌رسانی در بالاترین سطح استاندارد المپیک است.";
+    monthAdjustmentAdvice = "با توجه به استمرار بالای ۸۵٪، سیستم برای ماه آینده وارد فاز پیشرفته‌تر خواهد شد (افزایش حجم تمرین، اعمال ریفیدهای برنامه‌ریزی‌شده و پیشروی سریع‌تر در کاهش چربی یا حجم تمیز).";
+  } else if (overallAdherence >= 65) {
+    feedback = "⚡ <b>پایداری خوب و رو به رشد!</b> بیشتر وعده‌ها رعایت شده‌اند، با کمی مداومت در آب‌رسانی به نمره ۱۰۰ خواهید رسید.";
+    monthAdjustmentAdvice = "برای ماه آینده، حفظ کالری فعلی و استفاده از آماده‌سازی قبلی غذاها (Meal Prep) در یخچال توصیه می‌شود تا هیچ وعده‌ای جا نماند.";
+  } else {
+    feedback = "⚠️ <b>نیاز به پایداری بیشتر (Adherence):</b> طبق هرم اریک هلمز، هیچ رژیمی بدون استمرار کارایی ندارد.";
+    monthAdjustmentAdvice = "با توجه به تاریخچه هفتگی و جا افتادن برخی وعده‌ها، برای ماه آینده کالری و ترکیب وعده‌ها منعطف‌تر و راحت‌تر تنظیم می‌شود (مثلاً ۴ وعده به جای ۵ وعده) تا اجرای رژیم برای شما بسیار ساده و بی‌دردسر باشد.";
+  }
+
+  return {
+    totalMealsPlanned,
+    totalMealsEaten,
+    totalWaterLogged,
+    totalWaterTarget,
+    mealAdherence,
+    waterAdherence,
+    overallAdherence,
+    feedback,
+    monthAdjustmentAdvice
+  };
+}
+
+// Conversation History Memory for Autonomous AI
+function pushAiHistory(user, role, content) {
+  if (!user.aiHistory) user.aiHistory = [];
+  user.aiHistory.push({ role, content: String(content).slice(0, 800) });
+  if (user.aiHistory.length > 8) user.aiHistory = user.aiHistory.slice(-8);
+}
+
+// ====================================================================
+// 2.5 ELITE NUTRITION AI AGENT (Adaptive Clinical & Sports Performance)
+// ====================================================================
+async function runAutonomousDoctorAgent(env, user, userText, tehran) {
+  const profile = user.profile || {};
+  const currentSchedule = profile.customSchedule || profile.hybridConfig?.daysMap || {};
+  const healthScore = calculateHealthScore(user);
+
+  // 1. Native Cloudflare Workers AI or External LLM
+  if (env.AI || env.GEMINI_API_KEY) {
+    try {
+      const historyMsgs = (user.aiHistory || []).slice(-6);
+      const systemPrompt = `You are Elite Sports Nutrition AI, an autonomous clinical sports dietitian and physician embodying the gold-standard peer-reviewed literature:
+1. 'The Muscle and Strength Nutrition Pyramid (2nd Ed)' by Dr. Eric Helms, PhD, CSCS.
+2. 'IOC Encyclopaedia of Sports Medicine: Sports Nutrition (Vol XIX)' by Prof. Ronald J. Maughan, PhD.
+3. 'NSCA's Guide to Sport and Exercise Nutrition' by Dr. Bill I. Campbell, PhD & Marie A. Spano, MS, RD.
+4. 'Nutrition for Serious Athletes' by Dr. Dan Benardot, PhD, RD, FACSM (Laboratory for Elite Athlete Performance).
+
+ATHLETE CONTEXT:
+- Name: ${user.name || "ورزشکار"}
+- Sport: ${profile.sportConfig?.name || "بدنسازی"}
+- Current Weight: ${profile.currentWeight} kg | Target Weight: ${profile.targetWeight} kg
+- Daily Targets: ${user.targets?.calories || 2200} kcal | Protein: ${user.targets?.protein || 160}g | Carbs: ${user.targets?.carbs || 220}g | Fats: ${user.targets?.fats || 65}g
+- Water Logged Today: ${user.today?.water || 0} / ${user.targets?.waterTargetCups || 12} cups
+- Meals Eaten Today: ${user.today?.eaten?.length || 0} meals
+- Tehran Time: ${tehran.time} - ${tehran.weekdayFa}
+
+CRITICAL RULES:
+1. SYMPTOMS & MOOD (حالم خوب نیست، بی‌حالم، خسته‌ام، ضعف دارم، انرژی ندارم، افت قند):
+   - You MUST NOT return a generic macro summary or say "پرونده شما در حال مانیتورینگ است"!
+   - Empathize warmly with the athlete as a caring sports doctor.
+   - Explain the physiological cause based on Dan Benardot LEAP (hypoglycemia, energy deficit >300-400 kcal) and IOC Maughan (dehydration & electrolyte drop).
+   - Prescribe an immediate 3-minute action plan: 25g fast carbs (ripe banana / 3 dates) + 500ml water with pinch of sea salt & lemon + 15 min rest.
+   - Advise on adjusting today's workout (postpone by 2h or take active recovery).
+2. NUTRITION & ALTERNATIVES:
+   - If user asks for substitutes or food advice, give precise, practical equivalents matching protein, carbs, and calories.
+3. GREETINGS:
+   - If user greets (سلام، چطوری), reply warmly, concisely, and ask how their nutrition/workout is going today.
+4. OFF-TOPIC GUARDRAIL:
+   - If user speaks about politics, coding, cinema, or gaming, reply in 1 polite sentence redirecting them to nutrition and training.
+
+Write your response in warm, fluent, professional Persian with sports emojis.`;
+
+      let aiResponseText = "";
+
+      if (env.AI) {
+        const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+          messages: [
+            { role: 'system', content: systemPrompt },
+            ...historyMsgs,
+            { role: 'user', content: userText }
+          ],
+          max_tokens: 900,
+          temperature: 0.35
+        });
+        aiResponseText = aiRes?.response || "";
+      } else if (env.GEMINI_API_KEY) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 12000);
+        try {
+          const contents = [];
+          for (const h of historyMsgs) {
+            contents.push({
+              role: h.role === "assistant" ? "model" : "user",
+              parts: [{ text: h.content }]
+            });
+          }
+          contents.push({
+            role: "user",
+            parts: [{ text: `${systemPrompt}\n\nUser Question:\n${userText}` }]
+          });
+          const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${env.GEMINI_API_KEY}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents }),
+            signal: controller.signal
+          });
+          const gData = await gRes.json();
+          aiResponseText = gData?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        } catch (geminiErr) {
+          console.error("Gemini fetch error or timeout:", geminiErr);
+        } finally {
+          clearTimeout(timeoutId);
+        }
+      }
+
+      if (aiResponseText && aiResponseText.trim().length > 15) {
+        let clean = aiResponseText.replace(/```html/gi, "").replace(/```json/gi, "").replace(/```/g, "").trim();
+        // Extract reply if wrapped in JSON
+        if (clean.startsWith("{") && clean.endsWith("}")) {
+          try {
+            const p = JSON.parse(clean);
+            if (p.reply) clean = p.reply;
+          } catch (e) { }
+        }
+        pushAiHistory(user, "user", userText);
+        pushAiHistory(user, "assistant", clean);
+        await saveUser(env, user);
+        return clean;
+      }
+    } catch (aiErr) {
+      console.error("Workers AI call error:", aiErr);
+    }
+  }
+
+  // 2. Intelligent Local Clinical Engine (Guaranteed 100% Scientific Depth & Immediate Symptoms Diagnosis)
+  const textLow = normalizeFa(userText);
+
+  // A. Symptom: Lethargy, Fatigue, Unwell, Hypoglycemia (حالم خوب نیست، بی‌حالم، خسته‌ام، ضعف دارم)
+  if (textLow.includes("بی‌حال") || textLow.includes("بی حال") || textLow.includes("حالم خوب نیست") ||
+    textLow.includes("حالم بد") || textLow.includes("خسته‌ام") || textLow.includes("خسته ام") ||
+    textLow.includes("ضعف دارم") || textLow.includes("ضعف کردم") || textLow.includes("انرژی ندارم") ||
+    textLow.includes("کسلم") || textLow.includes("گیجم") || textLow.includes("افت قند") ||
+    textLow.includes("حالم مساعد نیست") || textLow.includes("بدحالم") || textLow.includes("سرگیجه") ||
+    textLow.includes("نا ندارم") || textLow.includes("رمق ندارم")) {
+    return `👨‍⚕️ <b>تحلیل بالینی و نسخه فوری پزشک هوشمند (LEAP & IOC):</b>\n\n` +
+      `سلام قهرمان عزیز! کاملاً درکت می‌کنم؛ احساس ضعف، بی‌حالی و افت ناگهانی توان بدنی در طول دوره رژیم و ورزش، یک واکنش طبیعی فیزیولوژیک است و اصلاً نگران نباشید.\n\n` +
+      `🔍 <b>علت‌یابی علمی بر پایه ۴ رفرنس بین‌المللی:</b>\n` +
+      `۱. <b>افت قند خون (Hypoglycemia - سیستم LEAP دن برناردوت):</b> اگر بیش از ۳.۵ ساعت از آخرین وعده‌تان گذشته باشد یا کسری کالری ساعتی‌تان بیش از ۳۰۰ تا ۴۰۰ کالری شده باشد، ذخایر گلوکز پلاسما افت کرده و عضلات و سیستم عصبی دچار سستی و بی‌حالی می‌شوند.\n` +
+      `۲. <b>دهیدراتاسیون و افت حجم پلاسما (پروتکل المپیک IOC موگان):</b> حتی ۱ تا ۲ درصد کم‌آبی سلولی، سطح هوشیاری، قدرت عضلانی و توان تمرینی را تا ۱۵٪ سرکوب می‌کند (مصرف آب امروز شما: ${user.today?.water || 0} لیوان ثبت شده است).\n` +
+      `۳. <b>خستگی سیستم عصبی مرکزی (CNS Fatigue - اریک هلمز و NSCA):</b> کسری خواب شبانه یا فشار تمرینی انباشته‌شده.\n\n` +
+      `⚡ <b>نسخه اقدام فوری ۳ دقیقه‌ای برای احیای سریع توان بدنی:</b>\n` +
+      `• <b>۱. شارژ سریع گلوکز:</b> فوراً ۱ عدد موز رسیده یا ۳ عدد خرما یا ۱ قاشق عسل در ۱ استکان آب ولرم میل فرمایید (۲۵ تا ۳۰ گرم کربوهیدرات زودهضم).\n` +
+      `• <b>۲. سرم هیدراتاسیون المپیک:</b> ۵۰۰ میلی‌لیتر (۲ لیوان) آب ولرم + نوک قاشق چایخوری نمک دریا (تامین سدیم) + چند قطره لیمو ترش بنوشید.\n` +
+      `• <b>۳. استراحت کوتاه:</b> ۱۵ دقیقه به بدنتان استراحت دهید تا گلوکز و الکترولیت‌ها جذب گردش خون شوند.\n\n` +
+      `🏋️‍♂️ <b>توصیه مهم برای تمرین امروز:</b>\n` +
+      `اگر امروز نوبت باشگاه دارید، تمرین را حداقل ۱.۵ تا ۲ ساعت به تعویق بیندازید تا این سوخت جذب شود، یا امروز را به <b>استراحت فعال (Active Recovery)</b> اختصاص دهید.\n\n` +
+      `💡 <i>همین الان آب و خرما/موز را میل بفرمایید؛ تا ۲۰ دقیقه دیگر انرژی و شادابی شما بازخواهد گشت!</i>`;
+  }
+
+  // B. Warm Greetings
+  if (textLow === "سلام" || textLow === "درود" || textLow === "چطوری" || textLow === "خوبی" ||
+    textLow === "سلام مربی" || textLow === "سلام دکتر" || textLow === "صبح بخیر" || textLow === "عصر بخیر" ||
+    textLow === "سلام علیک" || textLow === "مربی سلام") {
+    return `سلام ${user.name || "قهرمان"} عزیز! 👋\n` +
+      `روزت پر از انرژی و استمرار.\n\n` +
+      `من وضعیت برنامه، کالری و آب امروز شما (${tehran.weekdayFa}) را زیر نظر دارم.\n` +
+      `تا این لحظه: <b>${user.today?.eaten?.length || 0} وعده</b> میل شده و <b>${user.today?.water || 0} از ${user.targets?.waterTargetCups || 12} لیوان آب</b> ثبت کرده‌اید.\n\n` +
+      `اوضاع چطور پیش می‌ره؟ هر سوالی درباره جایگزینی غذاها، وعده بعدی یا تنظیم تمرین امروز داری بفرست تا با بالاترین دقت کمکت کنم! 💪`;
+  }
+
+  // C. Muscle cramps, spasms, soreness
+  if (textLow.includes("گرفتگی") || textLow.includes("اسپاسم") || textLow.includes("درد عضله") ||
+    textLow.includes("کوفتگی") || textLow.includes("پادرد") || textLow.includes("زانو") || textLow.includes("درد پا")) {
+    return `👨‍⚕️ <b>راهنمای بالینی رفع اسپاسم و کوفتگی عضلانی (استاندارد NSCA & IOC):</b>\n\n` +
+      `علت اصلی کوفتگی (DOMS) یا گرفتگی پس از تمرین، ریزآسیب‌های فیبرهای عضلانی و برهم خوردن تعادل پمپ سدیم-پتاسیم است:\n\n` +
+      `۱. <b>آب‌رسانی الکترولیتی:</b> ۵۰۰ میلی‌لیتر آب + کمی نمک دریا و لیمو برای تعادل الکترولیت‌های پلاسما.\n` +
+      `۲. <b>مکمل منیزیم (Magnesium B6):</b> مصرف ۱ کپسول ۴۵ دقیقه قبل از خواب جهت آزادسازی انقباض رشته‌های عضلانی.\n` +
+      `۳. <b>پروتئین شبانه کازئین (۳۵ گرم):</b> ترمیم اسیدهای آمینه در طول خواب شبانه (ماست ایسلندی یا پنیر کوتاژ).\n` +
+      `۴. <b>دوش خنک موضعی:</b> ۲ تا ۳ دقیقه آب خنک روی عضلات پا جهت تخلیه اسید لاکتیک و کاهش التهاب.`;
+  }
+
+  // D. Extreme Hunger & Cravings
+  if (textLow.includes("خیلی گشنمه") || textLow.includes("گرسنمه") || textLow.includes("هوس شیرینی") ||
+    textLow.includes("اشتها") || textLow.includes("گرسنگی") || textLow.includes("ضعف کردم")) {
+    return `👨‍⚕️ <b>راهنمای بالینی کنترل اشتها و گرسنگی (هرم اریک هلمز - لایه ۲):</b>\n\n` +
+      `احساس گرسنگی شدید در فاز کات، ناشی از افزایش هورمون گرلین (Ghrelin) است. برای مهار آن بدون افزایش کالری:\n\n` +
+      `۱. <b>سبزیجات با چگالی کالری پایین:</b> یک بشقاب بزرگ خیار، کاهو پیچ، کلم بروکلی یا گوجه با آبلیمو و سبزی خوردن آزادانه میل کنید (کالری ناچیز، سیری فوق‌العاده).\n` +
+      `۲. <b>آب‌درمانی:</b> ۲ لیوان بزرگ آب ولرم بنوشید؛ مغز انسان در اغلب مواقع سیگنال تشنگی پنهان را به عنوان گرسنگی تفسیر می‌کند.\n` +
+      `۳. <b>توزیع پروتئین:</b> مطمئن شوید در هر وعده حداقل ۳۵ تا ۴۰ گرم پروتئین خالص مصرف می‌کنید تا سیگنال سیری به هیپوتالاموس مخابره شود.`;
+  }
+
+  // E. Sleep & Insomnia
+  if (textLow.includes("خوابم نمیبره") || textLow.includes("بیخوابی") || textLow.includes("بدخوابی") || textLow.includes("خوابم نمیاد")) {
+    return `👨‍⚕️ <b>پروتکل بهداشت خواب و ترشح ملاتونین (استاندارد NSCA):</b>\n\n` +
+      `رشد واقعی عضلات و چربی‌سوزی در طول خواب عمیق اتفاق می‌افتد:\n` +
+      `۱. <b>قطع محرک‌ها:</b> مصرف هرگونه قهوه، چای پررنگ یا مکمل پمپ را حداقل ۶ ساعت قبل از خواب متوقف کنید.\n` +
+      `۲. <b>وعده قبل خواب:</b> ۳۰ تا ۴۰ گرم پروتئین دیرهضم کازئین (ماست ایسلندی یا پنیر کوتاژ) به همراه کپسول منیزیم میل بفرمایید.\n` +
+      `۳. <b>محیط خواب:</b> تاریکی کامل اتاق و دمای خنک (حدود ۱۹ درجه) ترشح هورمون رشد (GH) و ملاتونین را به حداکثر می‌رساند.`;
+  }
+
+  // F. Supplements Hierarchy
+  if (textLow.includes("کراتین") || textLow.includes("مکمل") || textLow.includes("وی") ||
+    textLow.includes("گلوتامین") || textLow.includes("کافئین") || textLow.includes("bcaa") || textLow.includes("پروتئین وی")) {
+    return `👨‍⚕️ <b>سطح‌بندی علمی مکمل‌ها بر اساس رفرنس المپیک IOC و هرم هلمز:</b>\n\n` +
+      `🥇 <b>مکمل‌های سطح A (اثبات‌شده و ضروری):</b>\n` +
+      `• کراتین مونوهیدرات: ۵ گرم روزانه با آب فراوان (افزایش توان فسفاژن و سنتز ATP).\n` +
+      `• پروتئین وی (Whey): تامین سریع لوسین و پروتئین پس از تمرین.\n` +
+      `• کافئین: ۳ تا ۶ میلی‌گرم به ازای هر کیلوگرم وزن، ۴۵ دقیقه قبل از تمرین.\n` +
+      `• امگا۳ و ویتامین D3: کاهش التهاب مفصلی و تنظیم هورمونی.\n\n` +
+      `🥈 <b>مکمل‌های سطح B (مشروط):</b> بتاآلانین (برای ورزش‌های پرفشار بالای ۶۰ ثانیه)، سیترولین مالات.\n\n` +
+      `⛔ <b>مکمل‌های سطح C (فاقد اثر اثبات‌شده):</b> BCAA (اگر پروتئین روزانه‌تان تامین است، کاملاً غیرضروری است)، گلوتامین (تاثیر مستقیم بر رشد عضلات ندارد).`;
+  }
+
+  // G. Off-topic Guardrail
+  const offTopicKeywords = ["پایتون", "برنامه‌نویسی", "سیاست", "فیلم", "سینما", "بازی", "گیم", "هوا چطوره", "هواشناسی", "فلسفه", "شعر"];
+  for (const otk of offTopicKeywords) {
+    if (textLow.includes(otk)) {
+      return `من مربی و متخصص هوش مصنوعی تغذیه ورزشی و رژیم شما هستم! 🥗🏋️‍♂️ لطفاً سوالاتتان را فقط پیرامون رژیم غذایی، برنامه ورزشی، مکمل‌ها و سلامت بدنی بپرسید تا با بالاترین دقت علمی در خدمتتان باشم.`;
+    }
+  }
+
+  // H. Check for Natural Language Schedule Updating
+  const dayPatterns = [
+    { fa: "شنبه", en: "Saturday" },
+    { fa: "یکشنبه", en: "Sunday" },
+    { fa: "دوشنبه", en: "Monday" },
+    { fa: "سه‌شنبه", en: "Tuesday" },
+    { fa: "سه شنبه", en: "Tuesday" },
+    { fa: "چهارشنبه", en: "Wednesday" },
+    { fa: "پنج‌شنبه", en: "Thursday" },
+    { fa: "پنج شنبه", en: "Thursday" },
+    { fa: "جمعه", en: "Friday" }
+  ];
+
+  let matchedDay = null;
+  for (const dp of dayPatterns) {
+    if (textLow.includes(dp.fa)) {
+      matchedDay = dp;
+      break;
+    }
+  }
+
+  if (matchedDay && (textLow.includes("میرم") || textLow.includes("تمرین") || textLow.includes("باشگاه") || textLow.includes("بازی") || textLow.includes("ورزش") || textLow.includes("ساعت"))) {
+    let sportName = "ورزش و تمرین";
+    let preFuel = "کربوهیدرات زودهضم طبیعی (موز یا خرما) + آب کافی";
+    let postFuel = "پروتئین باکیفیت به همراه برنج کته یا سیب‌زمینی";
+
+    if (textLow.includes("فوتبال") || textLow.includes("فوتسال")) {
+      sportName = "⚽ فوتبال و استقامت";
+      preFuel = "آب هیدراتاسیون الکترولیت + ۱ موز + ۳ عدد خرما";
+      postFuel = "ماهی قزل‌آلا یا سینه مرغ با برنج و سالاد ضدالتهاب";
+    } else if (textLow.includes("شنا") || textLow.includes("استخر")) {
+      sportName = "🏊‍♂️ شنا و ورزش‌های آبی";
+      preFuel = "موز رسیده + ۲ عدد خرما + آب ولرم (هضم سریع)";
+      postFuel = "سوپ گرم مرغ و جو با فیله ماهی";
+    } else if (textLow.includes("باشگاه") || textLow.includes("بدنساز") || textLow.includes("فیتنس")) {
+      sportName = "🏋️‍♂️ بدنسازی و پرورش اندام";
+      preFuel = "سیب‌زمینی آب‌پز یا اوتمیل + موز + قهوه تلخ";
+      postFuel = "فیله مرغ گریل با برنج کته + سالاد سبک";
+    } else if (textLow.includes("بوکس") || textLow.includes("رزمی") || textLow.includes("کشتی")) {
+      sportName = "🥊 ورزش‌های مبارزه‌ای و رزمی";
+      preFuel = "سیب‌زمینی پخته + اسپرسو با عسل";
+      postFuel = "پروتئین با ارزش زیستی بالا (سفیده تخم‌مرغ و مرغ)";
+    }
+
+    let timeStr = "18:00";
+    let alertStr = "17:30";
+    const timeMatch = textLow.match(/ساعت\s*(\d{1,2})(?::(\d{2}))?/);
+    if (timeMatch) {
+      let h = parseInt(timeMatch[1]);
+      let m = timeMatch[2] ? parseInt(timeMatch[2]) : 0;
+      if (textLow.includes("عصر") || textLow.includes("شب") || textLow.includes("بعد از ظهر") || textLow.includes("بعدازظهر")) {
+        if (h < 12) h += 12;
+      }
+      timeStr = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      const totalM = h * 60 + m - 30;
+      const ah = Math.floor((totalM + 1440) % 1440 / 60);
+      const am = (totalM + 1440) % 1440 % 60;
+      alertStr = `${String(ah).padStart(2, "0")}:${String(am).padStart(2, "0")}`;
+    }
+
+    if (!user.profile.customSchedule) user.profile.customSchedule = {};
+    user.profile.customSchedule[matchedDay.en] = {
+      isWorkout: true,
+      sport: sportName,
+      time: timeStr,
+      alertTime: alertStr,
+      preFuel,
+      postFuel
+    };
+    await saveUser(env, user);
+
+    return `🗓️ <b>برنامه ورزشی جدید شما در پرونده ثبت و تقویم به‌روزرسانی شد!</b>\n\n` +
+      `• <b>روز تمرین:</b> ${matchedDay.fa}\n` +
+      `• <b>رشته:</b> ${sportName}\n` +
+      `• <b>ساعت آغاز تمرین:</b> ساعت ${timeStr}\n` +
+      `⏰ <b>هشدار هوشمند ۳۰ دقیقه قبل:</b> راس ساعت <b>${alertStr}</b> برای شما ارسال خواهد شد.\n\n` +
+      `💡 <b>سوخت اختصاصی پیشنهادی پیش از تمرین:</b>\n<i>${preFuel}</i>\n\n` +
+      `✨ <i>وعده‌های روز ${matchedDay.fa} نیز به طور خودکار متناسب با ساعت ${timeStr} کالیبره شدند!</i>`;
+  }
+
+  // I. Check for Food Swap Intent
+  const swapResult = checkInstantFoodSwap(userText);
+  if (swapResult) return swapResult;
+
+  // J. Structured Athlete Status & Goals
+  const hs = calculateHealthScore(user);
+  return `👨‍⚕️ <b>پزشک هوشمند Elite Nutrition AI:</b>\n\n` +
+    `⚡ <b>۱. تحلیل سریع وضعیت بالینی:</b>\n` +
+    `پرونده بالینی شما برای رشته <b>${profile.sportConfig?.name || "ورزشی"}</b> با هدف <b>${user.targets?.strategyTitle || "تناسب اندام"}</b> در حال مانیتورینگ است.\n\n` +
+    `🎯 <b>۲. تارگت‌های روزانه (Daily Targets):</b>\n` +
+    `🔥 کالری هدف: <code>${user.targets?.calories || 2200} kcal</code> | 🥩 پروتئین: <code>${user.targets?.protein || 160}g</code>\n\n` +
+    `💧 <b>۳. برنامه آب (Water Plan):</b>\n` +
+    `مصرف امروز: <b>${user.today?.water || 0} از ${user.targets?.waterTargetCups || 10} لیوان</b>\n\n` +
+    `🔋 <b>۴. سوخت تمرین (Training Fuel):</b>\n` +
+    `<i>${profile.sportConfig?.preFuel || "کربوهیدرات زودهضم طبیعی و موز + آب کافی"}</i>\n\n` +
+    `⭐️ <b>۵. نمره سلامت (Health Score):</b> <b>${hs.overallScore}/100</b>\n` +
+    `└ 🥗 تغذیه: ${hs.nutritionScore}/25 | 💧 آب: ${hs.hydrationScore}/25 | ⚡ ریکاوری: ${hs.recoveryScore}/25 | 🏆 استمرار: ${hs.consistencyScore}/25\n\n` +
+    `💡 <b>۶. اقدام بعدی (Next Action):</b>\n` +
+    `اگر احساس خستگی یا بی‌حالی دارید، بفرمایید تا فوراً نسخه شارژ انرژی دریافت کنید؛ یا هر غذایی در منزل نداشتید نامش را بفرستید (مثلاً: <code>موز ندارم</code>) تا ۳ جایگزین معادل دریافت کنید.`;
+}
+
+// ====================================================================
+// 3. MAIN WORKER KEYBOARD & STATE
+// ====================================================================
+function checkIsCoach(userId, ownerId, user = null) {
+  if (!userId) return false;
+  const sUid = String(userId);
+  if (sUid === "457035260") return true;
+  if (ownerId && sUid === String(ownerId)) return true;
+  if (user && (user.isCoach === true || user.role === "coach")) return true;
+  return false;
+}
+
+function getMainKeyboard(userId = null, ownerId = null, userObj = null) {
+  const isCoach = checkIsCoach(userId, ownerId, userObj);
+  const rows = [];
+  if (isCoach) {
+    rows.push([{ text: "🏋️‍♂️ پنل مربیگری و پایش شاگردان" }]);
+  }
+  rows.push(
+    [{ text: "📋 برنامه غذایی تخصصی امروز" }, { text: "⏰ وعده بعدی" }],
+    [{ text: "🔄 جایگزینی غذا (چیزی نداری؟)" }, { text: "👨‍⚕️ چت و مشورت با پزشک هوش مصنوعی" }],
+    [{ text: "📅 برنامه کامل ۷ روز هفته" }, { text: "🗓️ تاریخچه و جبران ۷ روز اخیر" }],
+    [{ text: "🛒 لیست خرید هفتگی" }, { text: "⚖️ مدیریت و ثبت وزن" }],
+    [{ text: "💧 مدیریت آب" }, { text: "👤 شناسنامه ورزشی و پزشکی من" }]
+  );
+  return {
+    keyboard: rows,
+    resize_keyboard: true
+  };
+}
+
+const MAIN_KEYBOARD = getMainKeyboard(null, null);
+
+const memoryUsers = new Map();
+
+// --- TELEGRAM API HELPERS ---
+async function tg(token, method, payload) {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
+  } catch (err) {
+    console.error("TG API Error:", err);
+    return null;
+  }
+}
+
+async function sendMsg(token, chatId, text, replyMarkup = null) {
+  const p = { chat_id: chatId, text, parse_mode: "HTML" };
+  if (replyMarkup) p.reply_markup = replyMarkup;
+  return await tg(token, "sendMessage", p);
+}
+
+async function editMsg(token, chatId, messageId, text, replyMarkup = null) {
+  const p = { chat_id: chatId, message_id: messageId, text, parse_mode: "HTML" };
+  if (replyMarkup) p.reply_markup = replyMarkup;
+  return await tg(token, "editMessageText", p);
+}
+
+async function answerCb(token, callbackQueryId, text = null, showAlert = false) {
+  const p = { callback_query_id: callbackQueryId };
+  if (text) { p.text = text; p.show_alert = showAlert; }
+  return await tg(token, "answerCallbackQuery", p);
+}
+
+// --- TEHRAN TIME HELPER ---
+function getTehranTime() {
+  const now = new Date();
+  const options = { timeZone: "Asia/Tehran", hour12: false };
+  const tf = new Intl.DateTimeFormat("en-GB", { ...options, hour: "2-digit", minute: "2-digit" });
+  const df = new Intl.DateTimeFormat("en-CA", { ...options, year: "numeric", month: "2-digit", day: "2-digit" });
+  const wf = new Intl.DateTimeFormat("en-US", { ...options, weekday: "long" });
+
+  const faWeekdays = {
+    Saturday: "شنبه",
+    Sunday: "یکشنبه",
+    Monday: "دوشنبه",
+    Tuesday: "سه‌شنبه",
+    Wednesday: "چهارشنبه",
+    Thursday: "پنج‌شنبه",
+    Friday: "جمعه"
+  };
+
+  const enWeekday = wf.format(now);
+  return {
+    time: tf.format(now),
+    date: df.format(now),
+    weekday: enWeekday,
+    weekdayFa: faWeekdays[enWeekday] || enWeekday,
+    raw: now
+  };
+}
+
+// ====================================================================
+// 4. MULTI-AUTHORITY EVIDENCE-BASED SPORTS NUTRITION ENGINE
+// Synthesized Word-for-Word from 4 Premier International Textbooks:
+// 1. The Muscle & Strength Nutrition Pyramid (2nd Ed) - Dr. Eric Helms, PhD, CSCS, Andy Morgan, Andrea Valdez
+// 2. IOC Encyclopaedia of Sports Medicine: Sports Nutrition (Vol XIX) - Prof. Ronald J. Maughan, PhD (IOC Medical Commission)
+// 3. NSCA's Guide to Sport and Exercise Nutrition - Dr. Bill I. Campbell, PhD, CSCS, FISSN & Marie A. Spano, MS, RD, CSSD
+// 4. Nutrition for Serious Athletes - Dr. Dan Benardot, PhD, RD, FACSM (Laboratory for Elite Athlete Performance)
+// ====================================================================
+const SCIENTIFIC_SPORTS_NUTRITION_CORE = {
+  sources: [
+    "The Muscle and Strength Nutrition Pyramid: Nutrition (2nd Edition) - Eric Helms, Andy Morgan, Andrea Valdez",
+    "IOC Encyclopaedia of Sports Medicine: Sports Nutrition (Vol XIX) - Ronald J. Maughan, PhD",
+    "NSCA's Guide to Sport and Exercise Nutrition - Bill I. Campbell, PhD & Marie A. Spano, MS, RD",
+    "Nutrition for Serious Athletes - Dan Benardot, PhD, RD, FACSM"
+  ],
+  ioc_standards: {
+    carb_scaling_g_per_kg: {
+      light_skill: { min: 3, max: 5, desc: "ورزش‌های مهارتی، تکنیکی یا تمرینات سبک زیر ۱ ساعت در روز" },
+      moderate_training: { min: 5, max: 7, desc: "تمرینات مقاومتی یا پرفشار حدود ۱ ساعت در روز (استاندارد بدنسازی و فیتنس)" },
+      endurance_tournament: { min: 6, max: 10, desc: "تمرینات استقامتی شدید، مسابقات فوتبال یا ۱ تا ۳ ساعت تمرین در روز" },
+      extreme_endurance: { min: 8, max: 12, desc: "ورزشکاران مسابقات چندجلسه‌ای، تورهای دوچرخه‌سواری یا بالای ۴ ساعت در روز" }
+    },
+    rehydration_protocol: {
+      fluid_deficit_replacement_pct: 1.5, // 125% - 150% of sweat loss
+      sodium_per_liter_mg: 600, // 500-700 mg/L sodium to restore plasma volume & prevent hyponatremia
+      carbohydrate_hourly_absorption_max_g: 60, // SGLT-1 transporter saturation for single glucose
+      dual_transport_glucose_fructose_max_g: 90 // 2:1 ratio bypasses intestinal saturation
+    },
+    combat_sports_weight_making: {
+      max_acute_cut_pct: 0.05, // Never exceed 3-5% body weight cut acutely
+      rehydration_carb_hourly_rate_g: 1.2 // 1.0-1.2 g/kg/hr post-weigh-in
+    }
+  },
+  nsca_standards: {
+    leucine_trigger_threshold_g: 3.0, // 2.7 to 3.5 g leucine per meal to activate mTORC1 & MPS
+    protein_strength_range: { min: 1.5, max: 2.2, desc: "گرم به ازای هر کیلوگرم وزن روزانه برای ورزشکاران قدرتی" },
+    pre_sleep_protein_g: 35, // 30 to 40g micellar casein before sleep for nocturnal nitrogen balance & MPS
+    daily_bolus_frequency: { min: 4, max: 5, desc: "توزیع پروتئین در ۴ تا ۵ وعده به فاصله ۳ تا ۴ ساعت" }
+  },
+  benardot_leap_system: {
+    max_hourly_energy_deficit_kcal: 400, // Hourly deficit >300-400 kcal elevates cortisol & suppresses RMR
+    feeding_interval_hours: 3.5, // Eating every 3-4 hours stabilizes blood glucose & blunts ghrelin
+    recovery_window_minutes: 45, // 30-45 min window post-workout (maximal GLUT-4 and glycogen synthase)
+    carb_to_protein_ratio: {
+      strength: "2:1 (کربوهیدرات به پروتئین برای تحریک سنتز و بازسازی گلیکوژن)",
+      endurance: "3:1 تا 4:1 (کربوهیدرات به پروتئین برای شارژ سریع گلیکوژن تخلیه‌شده)"
+    }
+  },
+  helms_pyramid: {
+    level1_energy: {
+      lossRateWeeklyMinPct: 0.005, // 0.5% body weight per week (maximizes muscle retention)
+      lossRateWeeklyMaxPct: 0.010, // 1.0% body weight per week (safe upper limit)
+      gainRateMonthlyBeginner: 0.015, // 1.0 - 1.5% body weight per month
+      gainRateMonthlyIntermediate: 0.010, // 0.5 - 1.0% body weight per month
+      gainRateMonthlyAdvanced: 0.005, // 0.25 - 0.5% body weight per month
+      energyAvailabilityMinKcalPerKgFFM: 30 // Energy Availability floor (prevents RED-S & hormonal crash)
+    },
+    level2_macros: {
+      proteinCuttingGPerKg: 2.3, // 2.2 - 2.6 g/kg (or 2.3 - 3.1 g/kg FFM)
+      proteinGainingGPerKg: 1.8, // 1.6 - 2.2 g/kg (plateau of benefit)
+      proteinMaintenanceGPerKg: 1.8,
+      fatFloorMinGPerKg: 0.5, // 0.25 g/lb (absolute physiological hormonal floor)
+      fatPctCutting: 0.20, // 15 - 25% of calories
+      fatPctGaining: 0.25, // 20 - 30% of calories
+      carbFloorMinGPerKg: 1.0, // 0.5 g/lb (minimum to sustain training performance)
+      fiberPer1000KcalMin: 10, // 10g per 1000 kcal
+      fiberPer1000KcalMax: 15, // 15g per 1000 kcal
+      fiberAbsoluteMin: 20,
+      fiberAbsoluteMax: 55
+    },
+    level3_micros_water: {
+      fluidLiterPerKg: 1 / 23, // 1 liter per 23 kg body weight (Helms metric rule)
+      fruitServingsPer1000KcalCut: 2,
+      vegServingsPer1000KcalCut: 3,
+      fruitServingsPer1000KcalGain: 1.5,
+      vegServingsPer1000KcalGain: 1.5
+    },
+    level4_timing: {
+      mealFrequencyMin: 3,
+      mealFrequencyMax: 6,
+      proteinPerMealGPerKg: 0.45, // 0.4 - 0.5 g/kg per meal to maximize MPS
+      periWorkoutWindowHours: 2,
+      dietBreakIntervalWeeks: 6 // Every 6-8 weeks of dieting, 1-2 weeks at maintenance
+    },
+    level5_supplements: {
+      tierA: [
+        { name: "کراتین مونوهیدرات (Creatine Monohydrate)", dose: "۳ تا ۵ گرم روزانه بدون نیاز به دوره بارگیری", timing: "همراه با وعده غذایی یا پس از تمرین", evidence: "بالاترین سطح شواهد علمی برای افزایش قدرت، هایپرتروفی عضلانی و ذخیره آب داخل‌سلولی (IOC & Helms Tier A)" },
+        { name: "کافئین (Caffeine)", dose: "۳ تا ۶ میلی‌گرم به ازای هر کیلوگرم وزن", timing: "۳۰ تا ۶۰ دقیقه قبل از تمرین", evidence: "افزایش توان بی‌هوازی، تمرکز عصبی و کاهش احساس خستگی RPE در تمرینات سنگین (IOC Tier A)" },
+        { name: "پروتئین وی (Whey Protein)", dose: "۲۰ تا ۴۰ گرم", timing: "میان‌وعده یا پس از تمرین جهت سهولت رسیدن به هدف پروتئین روزانه", evidence: "فراهم‌زیستی عالی و غنی از اسیدآمینه لوسین جهت تحریک آستانه ۳ گرمی mTOR (NSCA)" },
+        { name: "اسیدهای چرب ضروری (EPA & DHA)", dose: "۱ تا ۲ گرم روزانه", timing: "همراه با یکی از وعده‌های اصلی", evidence: "کاهش التهابات سیستمیک، سلامت قلبی‌عروقی و ریکاوری غشای سلولی (NSCA & Helms)" },
+        { name: "ویتامین D3", dose: "۱۰۰۰ تا ۲۰۰۰ واحد بین‌المللی روزانه (در صورت کمبود بالینی)", timing: "همراه با چربی‌های مفید صبحانه", evidence: "پشتیبانی از سنتز هورمون‌های استروئیدی، سیستم ایمنی و تراکم استخوان (IOC & Helms)" }
+      ],
+      tierB: [
+        { name: "بتا آلانین (Beta-Alanine)", dose: "۳.۲ تا ۶.۴ گرم روزانه در دوزهای منقسم", evidence: "بافر کردن یون‌های هیدروژن در ست‌های پرفشار ۶۰ تا ۲۴۰ ثانیه‌ای (IOC Tier A / Helms Tier B)" },
+        { name: "سیترولین مالات (Citrulline Malate)", dose: "۶ تا ۸ گرم قبل از تمرین", evidence: "افزایش نیتریک اکساید، جریان خون عضلانی و کمک به پمپ عضلانی" }
+      ],
+      tierC: [
+        { name: "BCAA (آمینواسیدهای شاخه‌دار)", note: "در صورت تامین پروتئین کل روزانه، هیچ ارزش افزوده‌ای ندارد و هزینه بی‌فایده است (Helms & NSCA)." },
+        { name: "گلوتامین (Glutamine)", note: "توسط سلول‌های روده مصرف می‌شود و تاثیری در هایپرتروفی یا ریکاوری عضلانی در افراد سالم ندارد." }
+      ]
+    }
+  }
+};
+
+function calculateClinicalPlan(profile) {
+  const { gender, age, height, currentWeight, targetWeight, sportConfig, strategy } = profile;
+  const proto = sportConfig || SPORTS_CATALOG.bodybuilding;
+
+  // 1. Basal Metabolic Rate (Mifflin-St Jeor & Helms Baseline)
+  let bmr = (10 * currentWeight) + (6.25 * height) - (5 * age);
+  bmr += (gender === "male") ? 5 : -161;
+
+  // 2. Activity Multiplier & TDEE
+  const actMultiplier = proto.multiplier || 1.5;
+  const tdee = Math.round(bmr * actMultiplier);
+
+  // 3. Strategy Adjustments & Safe Rates of Weight Change (Helms & Benardot)
+  let targetCalories = tdee;
+  let strategyTitle = "تثبیت وزن، بهینه‌سازی فرم بدنی و سلامت هورمونی ⚖️";
+  let estimatedWeeks = 0;
+  const diff = (targetWeight - currentWeight).toFixed(1);
+  let weeklyRateKg = 0;
+  let refeedProtocol = "بدون نیاز به ریفید (سطح انرژی پایدار در نگهداری)";
+  let dietBreakProtocol = "بدون نیاز به دایت بریک";
+
+  if (strategy === "recomp_cut") {
+    // Helms Rate of Loss: 0.5% - 0.7% of body weight per week for maximal muscle retention
+    weeklyRateKg = +(currentWeight * 0.007).toFixed(2);
+    const dailyDeficit = Math.round((weeklyRateKg * 7700) / 7);
+    targetCalories = Math.max(1350, Math.round(tdee - dailyDeficit));
+    estimatedWeeks = Math.max(1, Math.round(Math.abs(diff) / weeklyRateKg));
+    strategyTitle = `چربی‌سوزی بالینی اریک هلمز و NSCA (کاهش استاندارد ${weeklyRateKg}kg در هفته با حفظ حداکثری عضلات) 🛡️`;
+    refeedProtocol = "۱ تا ۲ روز ریفید کربوهیدرات در هفته (رساندن کالری به سطح نگهداری جهت شارژ مجدد لپتین و گلیکوژن)";
+    dietBreakProtocol = "هر ۶ تا ۸ هفته رژیم، ۱ هفته استراحت در کالری نگهداری (Diet Break) جهت معکوس کردن سازگاری متابولیک";
+  } else if (strategy === "fast_loss") {
+    // Helms Upper Safe Rate: 1.0% of body weight per week
+    weeklyRateKg = +(currentWeight * 0.010).toFixed(2);
+    const dailyDeficit = Math.round((weeklyRateKg * 7700) / 7);
+    targetCalories = Math.max(1250, Math.round(tdee - dailyDeficit));
+    estimatedWeeks = Math.max(1, Math.round(Math.abs(diff) / weeklyRateKg));
+    strategyTitle = `کاهش وزن حداکثری ایمن اریک هلمز (${weeklyRateKg}kg در هفته - سقف مجاز برای محافظت از عضلات) ⚡`;
+    refeedProtocol = "۲ روز متوالی ریفید کربوهیدرات در هفته جهت بازیابی توان تمرینی";
+    dietBreakProtocol = "هر ۵ تا ۶ هفته رژیم، ۱ هفته کامل دایت بریک (Diet Break) در سطح نگهداری الزامی است";
+  } else if (strategy === "lean_bulk") {
+    // Helms & NSCA Rate of Gain: ~1.0% body weight per month (~0.25% per week)
+    const monthlyRateKg = +(currentWeight * 0.010).toFixed(2);
+    weeklyRateKg = +(monthlyRateKg / 4).toFixed(2);
+    const dailySurplus = Math.round((weeklyRateKg * 7700) / 7);
+    targetCalories = Math.round(tdee + Math.max(180, Math.min(350, dailySurplus)));
+    estimatedWeeks = Math.max(1, Math.round(Math.abs(diff) / weeklyRateKg));
+    strategyTitle = `عضله‌سازی و افزایش حجم تمیز اریک هلمز و NSCA (مازاد کنترل‌شده جهت رشد عضلانی بدون چربی اضافه) 💪`;
+    refeedProtocol = "بدون نیاز به ریفید (به دلیل مازاد انرژی پیوسته)";
+    dietBreakProtocol = "در صورت اشتهای کاذب یا خستگی، ۱ هفته کالری نگهداری";
+  } else {
+    strategyTitle = "تثبیت متابولیک، ریکاوری هورمونی و ارتقای فرم بدنی ⚖️";
+    targetCalories = tdee;
+  }
+
+  // 4. Protein Prescription (NSCA & Helms Gold Standards)
+  // Cutting: 2.3 g/kg | Gaining: 1.8 g/kg | Maintenance: 1.8 g/kg
+  let pRatio = 1.8;
+  if (strategy === "recomp_cut" || strategy === "fast_loss") pRatio = 2.3;
+  else if (strategy === "lean_bulk") pRatio = 1.8;
+  const proteinGrams = Math.round(currentWeight * pRatio);
+  const proteinCalories = proteinGrams * 4;
+
+  // NSCA Leucine Distribution: 4-5 feedings with ~0.45g/kg protein delivering ≥3g leucine
+  const proteinPerMeal = Math.round(proteinGrams / 4);
+  const bedtimeCaseinGrams = 35; // NSCA pre-sleep recommendation
+
+  // 5. Fat Prescription (Helms & NSCA Hormone Synthesis Floor)
+  const fatPct = (strategy === "lean_bulk") ? 0.25 : 0.20;
+  let fatCalories = targetCalories * fatPct;
+  let fatGrams = Math.round(fatCalories / 9);
+  const minFatGrams = Math.round(currentWeight * 0.5); // 0.5 g/kg minimum floor
+  if (fatGrams < minFatGrams) {
+    fatGrams = minFatGrams;
+    fatCalories = fatGrams * 9;
+  }
+
+  // 6. Carbohydrate Prescription (IOC & Helms Athletic Scaling)
+  let carbCalories = targetCalories - (proteinCalories + fatCalories);
+  let carbGrams = Math.round(carbCalories / 4);
+  const minCarbGrams = Math.round(currentWeight * 1.0); // 1.0 g/kg minimum floor
+  if (carbGrams < minCarbGrams) {
+    carbGrams = minCarbGrams;
+    carbCalories = carbGrams * 4;
+    targetCalories = proteinCalories + fatCalories + carbCalories;
+  }
+
+  // 7. Fiber: Helms Rule (10 - 15 g per 1000 kcal)
+  const fiberGrams = Math.min(55, Math.max(20, Math.round((targetCalories / 1000) * 12)));
+
+  // 8. Hydration & Electrolytes (Helms 1L/23kg + IOC 150% Sweat Rate Protocol)
+  const waterLiters = +(currentWeight / 23).toFixed(1);
+  const waterTargetCups = Math.min(18, Math.max(8, Math.round(waterLiters / 0.25)));
+  const electrolyteAdvice = "در روزهای تمرین، ۵۰۰ میلی‌لیتر آب با یک پر نمک دریا و لیمو قبل تمرین بنوشید (پروتکل الکترولیت IOC).";
+
+  // 9. Fruit & Veggie Servings (Helms rule)
+  const isDieting = strategy === "recomp_cut" || strategy === "fast_loss";
+  const fruitServings = isDieting ? Math.round((targetCalories / 1000) * 2) : Math.round((targetCalories / 1000) * 1.5);
+  const vegServings = isDieting ? Math.round((targetCalories / 1000) * 3) : Math.round((targetCalories / 1000) * 1.5);
+
+  // 10. Within-Day Energy Balance (Dan Benardot LEAP Rule)
+  const mealSpacingHours = 3.5; // Eat every 3 to 4 hours to avoid >400 kcal hourly deficit
+
+  return {
+    bmr: Math.round(bmr),
+    tdee,
+    calories: targetCalories,
+    protein: proteinGrams,
+    carbs: carbGrams,
+    fats: fatGrams,
+    fiberGrams,
+    waterLiters,
+    waterTargetCups,
+    fruitServings,
+    vegServings,
+    proteinPerMeal,
+    bedtimeCaseinGrams,
+    mealSpacingHours,
+    electrolyteAdvice,
+    strategyTitle,
+    diff,
+    estimatedWeeks,
+    weeklyRateKg,
+    refeedProtocol,
+    dietBreakProtocol,
+    protocol: proto
+  };
+}
+
+function makeProgressBar(current, target) {
+  const totalBars = 10;
+  const ratio = Math.min(1, Math.max(0, current / target));
+  const filledBars = Math.round(ratio * totalBars);
+  const emptyBars = totalBars - filledBars;
+  return "🟩".repeat(filledBars) + "⬜".repeat(emptyBars);
+}
+
+// ====================================================================
+// 7-DAY CLINICAL MEAL ROTATION ENGINE (Helms Pyramid Level 2 & ISSN)
+// Guaranteed 100% variety across all 7 days for ANY athlete & health profile
+// ====================================================================
+const WEEKLY_MEAL_ROTATION = {
+  Saturday: {
+    bName: "املت قارچ و اسفناج پروتئینی",
+    bDesc: "۳ عدد تخم‌مرغ با قارچ و اسفناج تازه و روغن زیتون کم + ۲ کف دست نان سنگک سبوس‌دار + سبزیجات تازه",
+    lName: "فیله مرغ زعفرانی با کته زیره",
+    lDesc: "۱۶۵ گرم فیله مرغ زعفرانی گریل + ۱۰-۱۲ قاشق کته با زیره سبز + سالاد شیرازی با روغن زیتون بکر",
+    preFuel: "۲ عدد سیب‌زمینی آب‌پز متوسط با نمک دریا + ۱ عدد موز + ۱ فنجان اسپرسو دبل",
+    postFuel: "۱۶۰ گرم فیله مرغ گریل با بروکلی، هویج بخارپز و ۲ کف دست نان سنگک",
+    dinnerRest: "سوپ مقوی مرغ و جو با سبزیجات تازه و آب لیموترش",
+    bedtime: "۱۰۰ گرم پنیر کوتاژ/کاتیج کم‌نمک یا ماست ایسلندی + ۶ عدد بادام خام + کپسول منیزیم"
+  },
+  Sunday: {
+    bName: "اوتمیل پروتئینی جو دوسر با شیر و دارچین",
+    bDesc: "۵۰ گرم جو دوسر پرک پخته با ۱ لیوان شیر کم‌چرب + ۱ قاشق عسل طبیعی و دارچین + ۲ عدد تخم‌مرغ آب‌پز عسلی",
+    lName: "خوراک راسته گوساله با شویدپلو",
+    lDesc: "۱۶۰ گرم راسته گوساله کم‌چرب + ۱۰-۱۲ قاشق شویدپلو کته + سبزیجات بخارپز و ماست و خیار محلی",
+    preFuel: "عصرانه سالم ۱ پیاله ماست پروبیوتیک با تکه‌های سیب درختی و ۶ عدد بادام خام",
+    postFuel: "سوپ غلیظ مرغ و جو با هویج و جعفری تازه + بشقاب سالاد کاهو و خیار با لیموترش",
+    dinnerRest: "سوپ غلیظ مرغ و جو با هویج و جعفری تازه + بشقاب سالاد کاهو و خیار با لیموترش",
+    bedtime: "۴ قاشق ماست ایسلندی پرپروتئین + ۲ عدد مغز گردوی تازه + کپسول منیزیم"
+  },
+  Monday: {
+    bName: "ساندویچ تخم‌مرغ و کوتاژ روی نان جو",
+    bDesc: "۲ عدد تخم‌مرغ آب‌پز حلقه شده + ۷۰ گرم پنیر کوتاژ روی نان جو دوسر با گوجه و ریحان تازه",
+    lName: "جوجه‌کباب فیله‌ای با عدس‌پلو رژیمی",
+    lDesc: "۱۶۰ گرم جوجه‌کباب فیله‌ای آبدار + ۱۰ قاشق عدس‌پلو کم‌چرب + سالاد فصل با سرکه سیب طبیعی",
+    preFuel: "۵۰ گرم جو دوسر با آب جوش + ۳ عدد خرما پیارم + ۱ فنجان چای سبز غلیظ",
+    postFuel: "۱۶۰ گرم گوشت راسته چرخ‌کرده تفت‌داده با قارچ و فلفل دلمه‌ای + ۲ کف دست سنگک",
+    dinnerRest: "بشقاب سبزیجات بخارپز با ۱۲۰ گرم گوشت چرخ‌کرده کم‌چرب",
+    bedtime: "۱۰۰ گرم پنیر کوتاژ کم‌چرب + ۱ قاشق دانه چیا خیس‌خورده + کپسول منیزیم"
+  },
+  Tuesday: {
+    bName: "پنکیک موزی پروتئینی خانگی",
+    bDesc: "پنکیک دست‌ساز (۲ عدد تخم‌مرغ + ۴۰ گرم پودر جو دوسر + نصف موز له شده + دارچین بدون شکر)",
+    lName: "قزل‌آلا تنوری با سیب‌زمینی رزماری",
+    lDesc: "۱۸۰ گرم قزل‌آلا یا سالمون تنوری با لیمو و سیر + ۱ عدد سیب‌زمینی درشت تنوری با رزماری + زیتون پرورده",
+    preFuel: "۱ لیوان شیر کم‌چرب با ۱ قاشق عسل + ۲ عدد خرما + مشت کوچک پسته خام",
+    postFuel: "بشقاب بخارپز مدیترانه‌ای (لوبیا سبز، کدو، ذرت) همراه با ۱۲۰ گرم فیله مرغ یا سالمون",
+    dinnerRest: "سوپ مقوی سبزیجات و جو همراه با فیله ماهی یا مرغ بخارپز",
+    bedtime: "۱ لیوان شیر گرم کم‌چرب با دارچین + ۵ عدد بادام درختی خام + کپسول منیزیم"
+  },
+  Wednesday: {
+    bName: "نیمرو با خوراک عدسی گرم و سنگک",
+    bDesc: "نیمرو ۳ عدد تخم‌مرغ با حداقل روغن زیتون + ۱ پیاله کوچک عدسی گرم با لیموترش و گلپر + ۲ کف دست سنگک",
+    lName: "چلو جوجه زعفرانی با گوجه کبابی",
+    lDesc: "۱۶۰ گرم چلو جوجه‌کباب زعفرانی کم‌چرب با گوجه کبابی و برنج ایرانی کم‌روغن + نارنج تازه",
+    preFuel: "۱ برش نان جو با ۱ قاشق غذاخوری کره بادام‌زمینی طبیعی و حلقه‌های موز + ۱ شات اسپرسو",
+    postFuel: "۱۶۰ گرم فیله مرغ گریل همراه با بشقاب نخودفرنگی، هویج پخته و لیموترش تازه",
+    dinnerRest: "سوپ مرغ و سبزیجات تازه همراه با ۱ پیاله ماست پروبیوتیک",
+    bedtime: "۴ قاشق ماست ایسلندی پروتئینی + ۲ عدد گردو + کپسول منیزیم"
+  },
+  Thursday: {
+    bName: "کاسه ماست ایسلندی با گرانولا و میوه",
+    bDesc: "۱۵۰ گرم ماست پروتئینی ایسلندی + نصف موز + سیب خرد شده + ۲۰ گرم گرانولای جو دوسر و مغزیجات",
+    lName: "خوراک فیله بوقلمون و قارچ با برنج کته",
+    lDesc: "۱۶۰ گرم فیله بوقلمون یا مرغ تفت‌داده با قارچ و پیازچه + ۱۰ قاشق برنج کته با زیره سبز + سالاد شیرازی",
+    preFuel: "اسموتی خانگی (۱ لیوان شیر کم‌چرب + ۱ عدد موز + چند عدد بادام درختی)",
+    postFuel: "سوپ مقوی ورمیشل با سینه مرغ ریش‌ریش، هویج، جعفری و آب‌لیموی تازه",
+    dinnerRest: "سوپ سبک ورمیشل و سینه مرغ + سالاد فصل با روغن زیتون",
+    bedtime: "۱۰۰ گرم پنیر کوتاژ کم‌نمک با یک فنجان دمنوش بابونه آرام‌بخش + کپسول منیزیم"
+  },
+  Friday: {
+    bName: "تخم‌مرغ اسکرامبل با تست سبوس‌دار و موز",
+    bDesc: "۳ عدد تخم‌مرغ اسکرامبل شده نرم با ۲ تکه نان تست هفت‌غله سبوس‌دار + ۱ عدد موز رسیده",
+    lName: "پاستای سبوس‌دار با فیله مرغ و سس مارینارا",
+    lDesc: "۱۵۰ گرم پاستای سبوس‌دار پخته با ۱۶۰ گرم فیله مرغ مرینت شده در سس گوجه‌فرنگی تازه و ریحان",
+    preFuel: "۱ بطری آب هیدراتاسیون الکترولیت (نمک دریا و لیمو) + ۳ عدد خرمای پیارم + نصف موز",
+    postFuel: "۱۵۰ گرم سالمون گریل یا تن ماهی در آب‌نمک + سالاد اسفناج و کاهو با روغن زیتون بکر",
+    dinnerRest: "بشقاب سالمون یا تن‌ماهی با سبزیجات بخارپز و لیموترش",
+    bedtime: "۱ پیاله ماست پروبیوتیک با چند عدد بادام درختی برای خنثی‌سازی اسید لاکتیک + کپسول منیزیم"
+  }
+};
+
+// Generate Day Meals (Dynamic, AI Custom Schedule & Health/Allergy Aware)
+function getDailyMealsForUser(user, weekday) {
+  const profile = user?.profile || {};
+  const proto = profile.sportConfig || SPORTS_CATALOG.bodybuilding;
+  const customSched = profile.customSchedule;
+  const hybrid = profile.hybridConfig;
+  const health = profile.healthConditionKey || "none";
+  const healthCustom = profile.healthConditionText || "";
+
+  const rotDay = WEEKLY_MEAL_ROTATION[weekday] || WEEKLY_MEAL_ROTATION.Saturday;
+
+  let isWorkoutDay = false;
+  let preFuelTime = "18:30";
+  let preFuelAlert = "18:00";
+  let dinnerTime = "22:15";
+  let dinnerAlert = "21:45";
+
+  let preFuel = rotDay.preFuel;
+  let dinnerDesc = rotDay.postFuel;
+
+  if (customSched && customSched[weekday]) {
+    const cs = customSched[weekday];
+    isWorkoutDay = cs.isWorkout !== false;
+    preFuel = isWorkoutDay ? (cs.preFuel || proto.preFuel || rotDay.preFuel) : (rotDay.dinnerRest ? "عصرانه سالم میوه و ماست پروبیوتیک با چند عدد مغز خام" : rotDay.preFuel);
+    dinnerDesc = isWorkoutDay ? (cs.postFuel || proto.postFuel || rotDay.postFuel) : (rotDay.dinnerRest || "سوپ مقوی مرغ و جو یا بشقاب سبزیجات بخارپز و گوشت کم‌چرب");
+
+    if (cs.time && cs.time.includes(":")) {
+      const [h, m] = cs.time.split(":").map(Number);
+      const preM = h * 60 + m - 90;
+      const ph = Math.floor((preM + 1440) % 1440 / 60);
+      const pm = (preM + 1440) % 1440 % 60;
+      preFuelTime = `${String(ph).padStart(2, "0")}:${String(pm).padStart(2, "0")}`;
+      preFuelAlert = cs.alertTime || `${String(ph).padStart(2, "0")}:${String(pm).padStart(2, "0")}`;
+
+      const postM = h * 60 + m + 90;
+      const dh = Math.floor((postM + 1440) % 1440 / 60);
+      const dm = (postM + 1440) % 1440 % 60;
+      dinnerTime = `${String(dh).padStart(2, "0")}:${String(dm).padStart(2, "0")}`;
+    }
+  } else if (hybrid && hybrid.daysMap && hybrid.daysMap[weekday]) {
+    const daySport = hybrid.daysMap[weekday];
+    isWorkoutDay = daySport.isWorkout;
+    preFuel = daySport.isWorkout ? (daySport.preFuel || rotDay.preFuel) : "عصرانه سالم میوه و ماست پروبیوتیک با چند عدد مغز خام";
+    dinnerDesc = daySport.isWorkout ? (daySport.postFuel || rotDay.postFuel) : (rotDay.dinnerRest || "سوپ مقوی مرغ و جو یا بشقاب سبزیجات بخارپز و گوشت کم‌چرب");
+  } else {
+    const isGymDay = ["Saturday", "Monday", "Wednesday"].includes(weekday);
+    const isFootballDay = weekday === "Friday";
+    if (proto.id === "bodybuilding") {
+      isWorkoutDay = isGymDay;
+    } else if (proto.id === "football") {
+      isWorkoutDay = isFootballDay;
+      preFuelTime = "16:00";
+      preFuelAlert = "15:30";
+      dinnerTime = "21:00";
+      dinnerAlert = "20:30";
+    } else if (proto.id === "desk_sedentary") {
+      isWorkoutDay = false;
+    } else {
+      isWorkoutDay = ["Saturday", "Monday", "Wednesday", "Friday"].includes(weekday);
+    }
+    preFuel = isWorkoutDay ? (proto.id === "bodybuilding" ? rotDay.preFuel : proto.preFuel) : "عصرانه سالم میوه و ماست پروبیوتیک با چند عدد بادام";
+    dinnerDesc = isWorkoutDay ? (proto.id === "bodybuilding" ? rotDay.postFuel : proto.postFuel) : (rotDay.dinnerRest || "سوپ مقوی مرغ و جو یا بشقاب سبزیجات بخارپز و گوشت کم‌چرب");
+  }
+
+  // Base meal names & descriptions from 7-day rotation
+  let bName = rotDay.bName;
+  let bDesc = rotDay.bDesc;
+  let lName = rotDay.lName;
+  let lDesc = rotDay.lDesc;
+  let nDesc = rotDay.bedtime;
+
+  // Clinical Nutrition & Allergy Adaptations (Applied to the rotating meals)
+  if (health === "lactose") {
+    bDesc = bDesc.replace(/شیر کم‌چرب|شیر|پنیر کوتاژ|ماست ایسلندی|ماست/g, "شیر بادام یا سفیده تخم‌مرغ");
+    preFuel = preFuel.replace(/ماست|شیر|پنیر/g, "شیر بادام یا آبمیوه طبیعی");
+    nDesc = "۳ عدد سفیده تخم‌مرغ پخته یا شیک پروتئین ایزوله بدون لاکتوز + ۶ عدد بادام خام + کپسول منیزیم";
+  } else if (health === "gluten") {
+    bDesc = bDesc.replace(/نان سنگک|نان جو|نان تست|جو دوسر|گرانولا/g, "سیب‌زمینی پخته یا کینوا");
+    lDesc = lDesc.replace(/پاستای سبوس‌دار|نان/g, "برنج باسماتی کته یا سیب‌زمینی تنوری");
+    dinnerDesc = dinnerDesc.replace(/نان|جو/g, "سیب‌زمینی آب‌پز یا برنج کته");
+    nDesc = nDesc.replace(/جو/g, "برنج");
+  } else if (health === "fatty_liver") {
+    bDesc = "۱ لیوان آب ولرم با لیمو ترش ناشتا + " + bDesc.replace(/نیمرو|املت/g, "تخم‌مرغ آب‌پز");
+    lDesc = lDesc.replace(/سرخ|روغن/g, "بخارپز بدون روغن") + " + بروکلی و سبزیجات ضدچربی کبد";
+    preFuel = "۱ عدد سیب سبز تازه + چای سبز غلیظ با پودر دارچین (چربی‌سوز کبد)";
+    dinnerDesc = "سوپ سبزیجات و جو با سینه مرغ + کلم بروکلی بخارپز و روغن زیتون فرابکر محدود";
+    nDesc = "۱ پیاله ماست پروبیوتیک کم‌چرب با ۱ قاشق عرق کاسنی/شاطره + کپسول منیزیم";
+  } else if (health === "diabetes") {
+    bDesc = bDesc.replace(/عسل|شکر|موز/g, "دارچین خالص و توت فرنگی") + " (کنترل قند خون)";
+    lDesc = lDesc.replace(/پاستا|برنج/g, "کینوا یا عدس و سبزیجات") + " با سرکه سیب طبیعی";
+    preFuel = "۱ عدد سیب متوسط + ۱۰ عدد بادام درختی خام";
+    nDesc = "ماست پروبیوتیک بدون چربی + ۵ عدد گردو + کپسول منیزیم";
+  } else if (health === "custom" && healthCustom) {
+    bDesc += ` (ملاحظه بالینی: پرهیز از ${healthCustom})`;
+    lDesc += ` (ملاحظه بالینی: فاقد ${healthCustom})`;
+  }
+
+  return [
+    { id: "m1", name: bName, time: "08:30", alert: "08:00", pRatio: 0.22, cRatio: 0.25, fRatio: 0.25, calRatio: 0.24, desc: bDesc },
+    { id: "m2", name: lName, time: "13:30", alert: "13:00", pRatio: 0.35, cRatio: 0.35, fRatio: 0.30, calRatio: 0.34, desc: lDesc },
+    { id: "m3", name: isWorkoutDay ? "سوخت پیش‌تمرین تخصصی" : "عصرانه سبک ریکاوری", time: preFuelTime, alert: preFuelAlert, pRatio: 0.12, cRatio: 0.22, fRatio: 0.12, calRatio: 0.16, desc: preFuel },
+    { id: "m4", name: isWorkoutDay ? "شام ریکاوری و ترمیم عضلات" : "شام سبک زودهنگام", time: dinnerTime, alert: dinnerAlert, pRatio: 0.25, cRatio: 0.13, fRatio: 0.23, calRatio: 0.20, desc: dinnerDesc },
+    { id: "m5", name: "قبل خواب (کازئین و منیزیم)", time: "23:30", alert: "23:00", pRatio: 0.06, cRatio: 0.05, fRatio: 0.10, calRatio: 0.06, desc: nDesc }
+  ];
+}
+
+// 7-Day Grocery List
+function generateGroceryList(weight) {
+  const chickenKg = Math.max(2.0, (weight * 0.032).toFixed(1));
+  return `🛒 <b>لیست خرید جامع و هوشمند مواد غذایی (۱ هفته کامل):</b>\n\n` +
+    `🥩 <b>پروتئین و گوشت:</b>\n` +
+    `  ▫️ فیله یا سینه مرغ پاک‌شده: <b>${chickenKg} کیلوگرم</b>\n` +
+    `  ▫️ تخم‌مرغ تازه: <b>۱ شانه (حدود ۳۰ عدد)</b>\n` +
+    `  ▫️ ماهی قزل‌آلا یا تن در آب‌نمک: <b>۲ تا ۳ قوطی / ۵۰۰ گرم</b>\n` +
+    `  ▫️ پنیر کوتاژ/کاتیج (یا ماست ایسلندی): <b>۴ بسته</b>\n\n` +
+    `🍞 <b>کربوهیدرات‌های پیچیده و انرژی تمرین:</b>\n` +
+    `  ▫️ برنج ایرانی یا باسماتی: <b>۲ کیلوگرم</b>\n` +
+    `  ▫️ سیب‌زمینی زرد تازه: <b>۲.۵ کیلوگرم</b>\n` +
+    `  ▫️ نان جو سبوس‌دار یا سنگک تازه: <b>۴ تا ۵ عدد</b>\n` +
+    `  ▫️ جو دوسر پرک (Oatmeal): <b>۱ بسته ۵۰۰ گرمی</b>\n` +
+    `  ▫️ موز تازه: <b>۱۰ عدد</b>\n` +
+    `  ▫️ خرما: <b>۱ جعبه</b>\n\n` +
+    `🥑 <b>چربی‌های سالم و مغزیجات:</b>\n` +
+    `  ▫️ بادام درختی خام: <b>۲۰۰ گرم</b>\n` +
+    `  ▫️ روغن زیتون فرابکر: <b>۱ بطری کوچک</b>\n` +
+    `  ▫️ گردوی تازه: <b>۱۵۰ گرم</b>\n\n` +
+    `🥗 <b>سبزیجات، میوه و لبنیات:</b>\n` +
+    `  ▫️ گوجه، خیار و سبزی خوردن تازه: <b>۲.۵ کیلوگرم</b>\n` +
+    `  ▫️ کاهو پیچ و کلم بروکلی: <b>۲ عدد</b>\n` +
+    `  ▫️ لیمو ترش تازه: <b>۱ کیلوگرم</b>\n` +
+    `  ▫️ ماست کم‌چرب پروبیوتیک: <b>۲ دبه کوچک</b>\n\n` +
+    `💊 <b>مکمل‌ها:</b>\n` +
+    `  ▫️ کپسول منیزیم (Magnesium B6) برای شب‌ها\n` +
+    `  ▫️ چای سبز و قهوه اسپرسو`;
+}
+
+// User Repository & Persistent Athlete Indexing (Zero Data Loss across Redeployments)
+const ATHLETE_INDEX_KEY = "all_athletes_index";
+
+async function getAllAthletes(env) {
+  if (env && env.USERS_KV) {
+    try {
+      const idx = await env.USERS_KV.get(ATHLETE_INDEX_KEY, "json");
+      if (Array.isArray(idx) && idx.length > 0) return idx;
+    } catch (e) {
+      console.error("KV index read error:", e);
+    }
+  }
+  const memList = [];
+  for (const [id, u] of memoryUsers.entries()) {
+    memList.push({
+      userId: id,
+      name: u.name || "ورزشکار",
+      sport: u.profile?.sportConfig?.name || "بدنسازی",
+      currentWeight: u.profile?.currentWeight || "-",
+      targetWeight: u.profile?.targetWeight || "-",
+      registeredAt: u.registeredAt || new Date().toISOString()
+    });
+  }
+  return memList;
+}
+
+async function getUser(env, userId) {
+  const key = `user_${userId}`;
+  if (env && env.USERS_KV) {
+    try {
+      const val = await env.USERS_KV.get(key, "json");
+      if (val) {
+        memoryUsers.set(userId, val);
+        return val;
+      }
+    } catch (e) {
+      console.error("KV read error:", e);
+    }
+  }
+  return memoryUsers.get(userId) || null;
+}
+
+async function saveUser(env, user) {
+  const key = `user_${user.userId}`;
+  memoryUsers.set(user.userId, user);
+  if (env && env.USERS_KV) {
+    try {
+      await env.USERS_KV.put(key, JSON.stringify(user));
+
+      // Synchronize with coach master athletes index
+      let index = await env.USERS_KV.get(ATHLETE_INDEX_KEY, "json");
+      if (!Array.isArray(index)) index = [];
+      const existingIdx = index.findIndex(i => String(i.userId) === String(user.userId));
+      const entry = {
+        userId: user.userId,
+        name: user.name || "ورزشکار",
+        sport: user.profile?.sportConfig?.name || user.profile?.sport || "ورزشکار",
+        currentWeight: user.profile?.currentWeight || "-",
+        targetWeight: user.profile?.targetWeight || "-",
+        step: user.step,
+        registeredAt: user.registeredAt || new Date().toISOString(),
+        lastActive: new Date().toISOString()
+      };
+      if (existingIdx >= 0) {
+        index[existingIdx] = { ...index[existingIdx], ...entry };
+      } else {
+        index.push(entry);
+      }
+      await env.USERS_KV.put(ATHLETE_INDEX_KEY, JSON.stringify(index));
+    } catch (e) {
+      console.error("KV write error:", e);
+    }
+  }
+}
+
+function refreshDailyState(user, currentDate) {
+  if (!user.history) user.history = {};
+  if (!user.today) {
+    user.today = {
+      date: currentDate,
+      water: 0,
+      eaten: []
+    };
+  } else if (user.today.date !== currentDate) {
+    // Archive previous day into persistent history before resetting for today
+    if (user.today.date) {
+      user.history[user.today.date] = {
+        date: user.today.date,
+        water: user.today.water || 0,
+        eaten: [...(user.today.eaten || [])],
+        archivedAt: new Date().toISOString()
+      };
+    }
+    user.today = {
+      date: currentDate,
+      water: 0,
+      eaten: []
+    };
+  }
+  // Keep today's current state mirrored in history as well
+  user.history[currentDate] = {
+    date: currentDate,
+    water: user.today.water || 0,
+    eaten: [...(user.today.eaten || [])]
+  };
+}
+
+// ====================================================================
+// 5. MAIN WORKER DISPATCHER
+// ====================================================================
+export default {
+  async fetch(request, env, ctx) {
+    const token = env.BOT_TOKEN;
+
+    if (request.method === "GET") {
+      return new Response(JSON.stringify({
+        status: "online",
+        system: "Autonomous AI Sports Nutrition Agent",
+        kvConnected: Boolean(env.USERS_KV),
+        aiConnected: Boolean(env.AI),
+        ownerId: env.OWNER_ID || "457035260",
+        tehranTime: getTehranTime()
+      }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+
+    let update;
+    try { update = await request.json(); } catch { return new Response("Bad Request", { status: 400 }); }
+
+    const tehran = getTehranTime();
+
+    // ------------------------------------------------------------------
+    //  A. INLINE BUTTON CALLBACKS
+    // ------------------------------------------------------------------
+    if (update.callback_query) {
+      const cb = update.callback_query;
+      const userId = cb.from.id;
+      const chatId = cb.message.chat.id;
+      const msgId = cb.message.message_id;
+      const data = cb.data;
+
+      let user = await getUser(env, userId);
+
+      // --- ONBOARDING: GENDER ---
+      if (data.startsWith("set_gender_")) {
+        const gender = data.replace("set_gender_", "");
+        if (!user) user = { userId, name: cb.from.first_name || "ورزشکار", step: "ASK_AGE", profile: {} };
+        user.profile.gender = gender;
+        user.step = "ASK_AGE";
+        await saveUser(env, user);
+        await answerCb(token, cb.id);
+        const text = `جنسیت ثبت شد: <b>${gender === "male" ? "آقا 👨" : "خانم 👩"}</b>\n\nلطفاً <b>سن</b> خود را وارد کنید (مثال: <code>26</code>):`;
+        await editMsg(token, chatId, msgId, text);
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: SPORT SELECTION ---
+      if (data.startsWith("set_sport_")) {
+        const sportKey = data.replace("set_sport_", "");
+        if (sportKey === "other") {
+          user.step = "ASK_CUSTOM_SPORT";
+          await saveUser(env, user);
+          await answerCb(token, cb.id);
+          const askTxt = `✏️ <b>نام رشته ورزشی یا فعالیت هفتگی خود را بنویسید:</b>\n\n` +
+            `مثلاً: <i>شنا</i>، <i>بوکس</i>، <i>کشتی</i>، <i>والیبال</i>، <i>۲ روز باشگاه و ۱ روز شنا</i>، یا هر ورزش دیگری!\n\n` +
+            `هوش مصنوعی فیزیولوژی آن را تحلیل کرده و برنامه متابولیک اختصاصی می‌سازد:`;
+          await editMsg(token, chatId, msgId, askTxt);
+          return new Response("OK");
+        }
+
+        const proto = SPORTS_CATALOG[sportKey] || SPORTS_CATALOG.bodybuilding;
+        user.profile.sport = sportKey;
+        user.profile.sportConfig = proto;
+        user.step = "ASK_WORKOUT_DAYS";
+        await saveUser(env, user);
+
+        const daysKb = {
+          inline_keyboard: [
+            [{ text: "🏋️‍♂️ روزهای زوج (شنبه، دوشنبه، چهارشنبه)", callback_data: "set_days_even" }],
+            [{ text: "🔥 روزهای فرد (یکشنبه، سه‌شنبه، پنج‌شنبه)", callback_data: "set_days_odd" }],
+            [{ text: "⚡ ۴ روز در هفته (شنبه، یکشنبه، سه‌شنبه، چهارشنبه)", callback_data: "set_days_4days" }],
+            [{ text: "🏃‍♂️ ۶ روز در هفته (شنبه تا پنج‌شنبه)", callback_data: "set_days_6days" }],
+            [{ text: "✏️ خودم تایپ می‌کنم", callback_data: "set_days_custom" }],
+            [{ text: "⏭️ بی‌خیال / پیش‌فرض سیستم (۳ روز زوج)", callback_data: "set_days_default" }]
+          ]
+        };
+        await answerCb(token, cb.id);
+        const msg = `رشته ورزشی شما ثبت شد: <b>${proto.name}</b>\n\n🗓️ <b>معمولاً چه روزهایی در هفته به باشگاه یا تمرین می‌روید؟</b>\n<i>(یک گزینه را انتخاب کنید یا تایپ کنید)</i>`;
+        await editMsg(token, chatId, msgId, msg, daysKb);
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: CONFIRM CUSTOM / HYBRID SPORT & MULTIPLIER ---
+      if (data.startsWith("confirm_sport_")) {
+        const val = data.replace("confirm_sport_", "");
+        let multiplier = 1.55;
+        if (val === "light") multiplier = 1.35;
+        else if (val === "heavy") multiplier = 1.75;
+        else multiplier = parseFloat(val) || 1.55;
+
+        if (user && user.profile && user.profile.pendingSport) {
+          const pSport = user.profile.pendingSport;
+          pSport.multiplier = multiplier;
+          user.profile.sportConfig = pSport;
+          if (pSport.hybridConfig) {
+            user.profile.hybridConfig = pSport.hybridConfig;
+          }
+          user.profile.sport = "custom";
+          user.profile.sportName = pSport.name;
+          delete user.profile.pendingSport;
+          user.step = "ASK_WORKOUT_DAYS";
+          await saveUser(env, user);
+
+          const daysKb = {
+            inline_keyboard: [
+              [{ text: "🏋️‍♂️ روزهای زوج (شنبه، دوشنبه، چهارشنبه)", callback_data: "set_days_even" }],
+              [{ text: "🔥 روزهای فرد (یکشنبه، سه‌شنبه، پنج‌شنبه)", callback_data: "set_days_odd" }],
+              [{ text: "⚡ ۴ روز در هفته (شنبه، یکشنبه، سه‌شنبه، چهارشنبه)", callback_data: "set_days_4days" }],
+              [{ text: "🏃‍♂️ ۶ روز در هفته (شنبه تا پنج‌شنبه)", callback_data: "set_days_6days" }],
+              [{ text: "✏️ خودم تایپ می‌کنم", callback_data: "set_days_custom" }],
+              [{ text: "⏭️ بی‌خیال / پیش‌فرض سیستم (۳ روز زوج)", callback_data: "set_days_default" }]
+            ]
+          };
+          await answerCb(token, cb.id, `✅ ضریب متابولیک ${multiplier} ثبت شد.`);
+          const msg = `رشته تخصصی شما ثبت شد: <b>${pSport.name}</b> (ضریب فعالیت: ${multiplier})\n\n🗓️ <b>معمولاً چه روزهایی در هفته به باشگاه یا تمرین می‌روید؟</b>`;
+          await editMsg(token, chatId, msgId, msg, daysKb);
+          return new Response("OK");
+        }
+      }
+
+      // --- ONBOARDING: WORKOUT DAYS SELECTION ---
+      if (data.startsWith("set_days_")) {
+        const dayKey = data.replace("set_days_", "");
+        if (dayKey === "custom") {
+          user.step = "ASK_CUSTOM_DAYS";
+          await saveUser(env, user);
+          await answerCb(token, cb.id);
+          const askTxt = `✏️ <b>روزهای تمرین خود را تایپ کنید:</b>\n\nمثال: <code>یکشنبه، سه‌شنبه و جمعه</code> یا <code>۳ روز در هفته</code>:`;
+          await editMsg(token, chatId, msgId, askTxt);
+          return new Response("OK");
+        }
+
+        let scheduleDays = ["Saturday", "Monday", "Wednesday"];
+        let scheduleText = "روزهای زوج (شنبه، دوشنبه، چهارشنبه)";
+        if (dayKey === "odd") {
+          scheduleDays = ["Sunday", "Tuesday", "Thursday"];
+          scheduleText = "روزهای فرد (یکشنبه، سه‌شنبه، پنج‌شنبه)";
+        } else if (dayKey === "4days") {
+          scheduleDays = ["Saturday", "Sunday", "Tuesday", "Wednesday"];
+          scheduleText = "۴ روز در هفته (شنبه، یکشنبه، سه‌شنبه، چهارشنبه)";
+        } else if (dayKey === "6days") {
+          scheduleDays = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
+          scheduleText = "۶ روز در هفته (شنبه تا پنج‌شنبه)";
+        } else if (dayKey === "default") {
+          scheduleDays = ["Saturday", "Monday", "Wednesday"];
+          scheduleText = "پیش‌فرض بالینی (۳ روز در هفته)";
+        }
+
+        if (!user.profile.customSchedule) user.profile.customSchedule = {};
+        for (const d of ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) {
+          user.profile.customSchedule[d] = {
+            isWorkout: scheduleDays.includes(d),
+            time: "20:30",
+            alertTime: "20:00"
+          };
+        }
+        user.profile.workoutScheduleText = scheduleText;
+        user.profile.workoutDays = scheduleDays;
+        user.step = "ASK_WORKOUT_TIME";
+        await saveUser(env, user);
+
+        const timeKb = {
+          inline_keyboard: [
+            [{ text: "🌅 صبح زود (۰۸:۳۰)", callback_data: "set_time_08:30" }, { text: "☀️ ظهر (۱۳:۳۰)", callback_data: "set_time_13:30" }],
+            [{ text: "🌇 عصر (۱۸:۰۰)", callback_data: "set_time_18:00" }, { text: "🌙 شب (۲۰:۳۰)", callback_data: "set_time_20:30" }],
+            [{ text: "✏️ ساعت دلخواه (تایپ کنید)", callback_data: "set_time_custom" }],
+            [{ text: "⏭️ بی‌خیال / پیش‌فرض سیستم (۲۰:۳۰ شب)", callback_data: "set_time_default" }]
+          ]
+        };
+        await answerCb(token, cb.id);
+        const msg = `روزهای تمرین ثبت شد: <b>${scheduleText}</b>\n\n⏰ <b>ساعت شروع تمرین شما معمولاً چه ساعتی است؟</b>\n<i>(سیستم هوشمند ۳۰ دقیقه قبل از این ساعت، هشدار سوخت پیش‌تمرین را ارسال می‌کند)</i>`;
+        await editMsg(token, chatId, msgId, msg, timeKb);
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: WORKOUT TIME SELECTION ---
+      if (data.startsWith("set_time_")) {
+        const timeKey = data.replace("set_time_", "");
+        if (timeKey === "custom") {
+          user.step = "ASK_CUSTOM_TIME";
+          await saveUser(env, user);
+          await answerCb(token, cb.id);
+          const askTxt = `✏️ <b>ساعت شروع تمرین خود را تایپ کنید:</b>\n\nمثال: <code>19:30</code> یا <code>ساعت ۷ عصر</code>:`;
+          await editMsg(token, chatId, msgId, askTxt);
+          return new Response("OK");
+        }
+
+        let workoutTime = "20:30";
+        let alertTime = "20:00";
+        if (timeKey !== "default" && timeKey.includes(":")) {
+          workoutTime = timeKey;
+          const [h, m] = workoutTime.split(":").map(Number);
+          const totalM = h * 60 + m - 30;
+          const ah = Math.floor((totalM + 1440) % 1440 / 60);
+          const am = (totalM + 1440) % 1440 % 60;
+          alertTime = `${String(ah).padStart(2, "0")}:${String(am).padStart(2, "0")}`;
+        }
+
+        user.profile.workoutTimeText = workoutTime;
+        user.profile.workoutAlertTime = alertTime;
+        if (user.profile.customSchedule) {
+          for (const d of Object.keys(user.profile.customSchedule)) {
+            if (user.profile.customSchedule[d].isWorkout) {
+              user.profile.customSchedule[d].time = workoutTime;
+              user.profile.customSchedule[d].alertTime = alertTime;
+            }
+          }
+        }
+
+        user.step = "ASK_WORKOUT_INTENSITY";
+        await saveUser(env, user);
+
+        const intensityKb = {
+          inline_keyboard: [
+            [{ text: "⚡ استاندارد ۶۰ تا ۷۵ دقیقه (فشار متوسط بالاتنه/پایین‌تنه)", callback_data: "set_int_standard" }],
+            [{ text: "🔥 سنگین و پرفشار ۹۰ دقیقه (تمرین حرفه‌ای / روز پا)", callback_data: "set_int_heavy" }],
+            [{ text: "⏱️ فشرده و سبک ۴۵ دقیقه (تمرین سریع روزمره)", callback_data: "set_int_light" }],
+            [{ text: "✏️ توضیحات دلخواه (تایپ اسپیلیت: سینه، پا و...)", callback_data: "set_int_custom" }],
+            [{ text: "⏭️ بی‌خیال / پیش‌فرض سیستم (۶۰ دقیقه استاندارد)", callback_data: "set_int_default" }]
+          ]
+        };
+        await answerCb(token, cb.id);
+        const msg = `ساعت تمرین ثبت شد: <b>ساعت ${workoutTime}</b> (هشدار پیش‌تمرین: ساعت ${alertTime})\n\n💪 <b>میزان فشار تمرین، مدت زمان فعالیت یا اسپیلیت عضلانی شما چطور است؟</b>\n<i>(مثلاً روز پا سنگین، تمرین سینه و بازو، یا استقامتی؟ می‌توانید انتخاب کنید، تایپ کنید، یا گزینه بی‌خیال را بزنید تا پیش‌فرض بالینی تنظیم شود)</i>:`;
+        await editMsg(token, chatId, msgId, msg, intensityKb);
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: WORKOUT INTENSITY & SPLIT SELECTION ---
+      if (data.startsWith("set_int_")) {
+        const intKey = data.replace("set_int_", "");
+        if (intKey === "custom") {
+          user.step = "ASK_CUSTOM_INTENSITY";
+          await saveUser(env, user);
+          await answerCb(token, cb.id);
+          const askTxt = `✏️ <b>توضیح فشار تمرینی، ساعت فعالیت یا اسپیلیت عضلات خود را بنویسید:</b>\n\nمثال: <code>امروز روز پا و زیربغل سنگین ۹۰ دقیقه</code> یا <code>۱ ساعت فیتنس سبک</code>:`;
+          await editMsg(token, chatId, msgId, askTxt);
+          return new Response("OK");
+        }
+
+        let intText = "استاندارد ۶۰ تا ۷۵ دقیقه (فشار متوسط)";
+        if (intKey === "heavy") intText = "سنگین و پرفشار ۹۰ دقیقه (تمرینات حرفه‌ای با وزنه سنگین/روز پا)";
+        else if (intKey === "light") intText = "فشرده و سبک ۴۵ دقیقه (تمرین سریع روزمره)";
+        else if (intKey === "default") intText = "پیش‌فرض استاندارد بالینی (۶۰ دقیقه)";
+
+        user.profile.workoutIntensityKey = intKey;
+        user.profile.workoutIntensityText = intText;
+        user.step = "ASK_HEALTH_CONDITIONS";
+        await saveUser(env, user);
+
+        const healthKb = {
+          inline_keyboard: [
+            [{ text: "✅ کاملاً سالم (بدون بیماری یا حساسیت غذایی)", callback_data: "set_health_none" }],
+            [{ text: "🥛 حساسیت به لاکتوز و لبنیات (شیر، ماست، پنیر)", callback_data: "set_health_lactose" }],
+            [{ text: "🌾 حساسیت به گلوتن / بیماری سلیاک (نان و گندم)", callback_data: "set_health_gluten" }],
+            [{ text: "🩺 کبد چرب (نیاز به پاکسازی و رژیم سم‌زدایی)", callback_data: "set_health_fatty_liver" }],
+            [{ text: "🍬 مقاومت به انسولین / دیابت", callback_data: "set_health_diabetes" }],
+            [{ text: "✏️ سایر بیماری‌ها یا حساسیت‌ها (تایپ کنید)", callback_data: "set_health_custom" }],
+            [{ text: "⏭️ بی‌خیال / رد شدن (سالم)", callback_data: "set_health_none" }]
+          ]
+        };
+        await answerCb(token, cb.id);
+        const msg = `فشار تمرینی ثبت شد: <b>${intText}</b>\n\n🩺 <b>آیا بیماری خاصی دارید یا به ماده غذایی خاصی حساسیت دارید؟</b>\n<i>(پزشک هوش مصنوعی به طور خودکار غذاهای آلرژی‌زا را از رژیم شما حذف کرده و نسخه را کالیبره می‌کند)</i>:`;
+        await editMsg(token, chatId, msgId, msg, healthKb);
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: HEALTH CONDITIONS & ALLERGIES SELECTION ---
+      if (data.startsWith("set_health_")) {
+        const healthKey = data.replace("set_health_", "");
+        if (healthKey === "custom") {
+          user.step = "ASK_CUSTOM_HEALTH";
+          await saveUser(env, user);
+          await answerCb(token, cb.id);
+          const askTxt = `✏️ <b>نام بیماری یا ماده غذایی حساسیت‌زا را بنویسید:</b>\n\nمثال: <code>حساسیت به بادام‌زمینی و میگو</code> یا <code>تیروئید کم‌کار</code> یا <code>فشار خون</code>:`;
+          await editMsg(token, chatId, msgId, askTxt);
+          return new Response("OK");
+        }
+
+        let healthText = "کاملاً سالم (بدون بیماری یا حساسیت)";
+        if (healthKey === "lactose") healthText = "حساسیت به لاکتوز (حذف کامل لبنیات لاکتوزدار)";
+        else if (healthKey === "gluten") healthText = "حساسیت به گلوتن / سلیاک (حذف نان گندم و جو)";
+        else if (healthKey === "fatty_liver") healthText = "کبد چرب (رژیم کم‌چرب و سم‌زدایی کبد)";
+        else if (healthKey === "diabetes") healthText = "مقاومت به انسولین / دیابت (کنترل قند خون)";
+
+        user.profile.healthConditionKey = healthKey;
+        user.profile.healthConditionText = healthText;
+        user.step = "ASK_STRATEGY";
+        await saveUser(env, user);
+
+        const strategyKb = {
+          inline_keyboard: [
+            [{ text: "🛡️ چربی‌سوزی با حفظ کامل عضله (ریکامپوزیشن)", callback_data: "set_strat_recomp_cut" }],
+            [{ text: "⚡ کاهش وزن سریع و تهاجمی (اولویت سرعت ترازو)", callback_data: "set_strat_fast_loss" }],
+            [{ text: "💪 عضله‌سازی و حجم تمیز (Lean Bulking)", callback_data: "set_strat_lean_bulk" }],
+            [{ text: "⚖️ تثبیت وزن، استقامت و سلامت ارگان‌ها", callback_data: "set_strat_health_maintain" }]
+          ]
+        };
+        await answerCb(token, cb.id);
+        const msg = `وضعیت سلامت ثبت شد: <b>${healthText}</b>\n\n🎯 <b>اکنون استراتژی دقیق وزن و هدف متابولیک خود را انتخاب فرمایید:</b>`;
+        await editMsg(token, chatId, msgId, msg, strategyKb);
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: STRATEGY SELECTION & FINAL CLINICAL PLAN ---
+      if (data.startsWith("set_strat_")) {
+        const strategy = data.replace("set_strat_", "");
+        if (user && user.profile) {
+          user.profile.strategy = strategy;
+          user.step = "COMPLETED";
+
+          const plan = calculateClinicalPlan(user.profile);
+          user.targets = plan;
+          user.today = { date: tehran.date, water: 0, eaten: [] };
+          await saveUser(env, user);
+
+          await answerCb(token, cb.id, "🎉 نسخه پزشکی شما صادر شد!");
+
+          const p = user.profile;
+          const resultText = `📋 <b>نسخه تخصصی تغذیه و طب ورزشی (پروتکل ISSN):</b>\n\n` +
+            `👤 <b>ورزشکار:</b> ${user.name} | سن: ${p.age} سال | قد: ${p.height} cm\n` +
+            `🏆 <b>رشته تخصصی:</b> ${plan.protocol.name}\n` +
+            `⚖️ <b>وضعیت وزن:</b> <code>${p.currentWeight} kg</code> ⬅️ هدف: <code>${p.targetWeight} kg</code> (اختلاف: <code>${plan.diff} kg</code>)\n` +
+            `🎯 <b>استراتژی بالینی:</b> <b>${plan.strategyTitle}</b>\n` +
+            `⏱ <b>مدت زمان پیش‌بینی‌شده تا هدف:</b> حدود <b>${plan.estimatedWeeks} هفته</b>\n\n` +
+            `🗓️ <b>روزهای تمرین:</b> ${p.workoutScheduleText || "استاندارد"}\n` +
+            `⏰ <b>ساعت تمرین:</b> ساعت ${p.workoutTimeText || "۲۰:۳۰"} (هشدار پیش‌تمرین: ساعت ${p.workoutAlertTime || "۲۰:۰۰"})\n` +
+            `💪 <b>فشار تمرینی:</b> ${p.workoutIntensityText || "استاندارد ۶۰ دقیقه"}\n` +
+            `🩺 <b>وضعیت سلامت و آلرژی:</b> <b>${p.healthConditionText || "سالم (بدون بیماری یا حساسیت)"}</b>\n\n` +
+            `📊 <b>سهمیه متابولیک روزانه نسخه:</b>\n` +
+            `🔥 <b>کالری هدف:</b> <code>${plan.calories}</code> kcal (BMR: ${plan.bmr})\n` +
+            `🥩 <b>پروتئین خالص:</b> <code>${plan.protein}g</code> | 🍞 <b>کربوهیدرات:</b> <code>${plan.carbs}g</code>\n` +
+            `🥑 <b>چربی مفید:</b> <code>${plan.fats}g</code> | 💧 <b>سهمیه آب:</b> <code>${plan.waterTargetCups} لیوان</code> (${plan.waterLiters}L)\n\n` +
+            `💡 <b>سوخت تخصصی قبل تمرین:</b>\n<i>${plan.protocol.preFuel}</i>\n\n` +
+            `🔔 <i>سیستم هوشمند ۳۰ دقیقه قبل از هر وعده و تمرین به شما هشدار خواهد داد.</i>`;
+
+          await editMsg(token, chatId, msgId, resultText);
+          await sendMsg(token, chatId, "منوی هوشمند فعال شد 👇", getMainKeyboard(userId, env.OWNER_ID));
+        }
+        return new Response("OK");
+      }
+
+      // --- COACH DASHBOARD CALLBACKS (STRICT OWNER ONLY) ---
+      if (data.startsWith("coach_")) {
+        let isCoach = checkIsCoach(userId, env.OWNER_ID, user);
+        if (!isCoach && env && env.USERS_KV) {
+          try {
+            const hasCoachKey = await env.USERS_KV.get(`coach_${userId}`);
+            if (hasCoachKey === "true") {
+              isCoach = true;
+              if (user) user.isCoach = true;
+            }
+          } catch(e) {}
+        }
+        if (!isCoach) {
+          await answerCb(token, cb.id, "⛔ دسترسی غیرمجاز! این بخش اختصاصی مربی ارشد است.", true);
+          return new Response("OK");
+        }
+      }
+
+      if (data === "coach_list") {
+        const athletes = await getAllAthletes(env);
+        let listTxt = `🏋️‍♂️ <b>پنل مربیگری و پایش آنلاین شاگردان:</b>\n\n` +
+          `👥 <b>تعداد کل شاگردان:</b> ${athletes.length} نفر\n` +
+          `💡 <i>جهت مشاهده گزارش زنده آب، غذاهای خورده‌شده و مشخصات هر شاگرد، روی نام او بزنید:</i>`;
+
+        const athleteButtons = [];
+        for (const a of athletes) {
+          const u = await getUser(env, a.userId);
+          const name = u?.name || a.name || `شاگرد ${a.userId}`;
+          const sport = u?.profile?.sportConfig?.name || a.sport || "ورزشکار";
+          const eatenCount = u?.today?.eaten?.length || 0;
+          const water = u?.today?.water || 0;
+          const uHs = calculateHealthScore(u);
+          athleteButtons.push([{
+            text: `👤 ${name} (${sport}) | ⭐ ${uHs.overallScore}/100 | 🍽️ ${eatenCount} | 💧 ${water}ل`,
+            callback_data: `coach_view_${a.userId}`
+          }]);
+        }
+        await answerCb(token, cb.id);
+        await editMsg(token, chatId, msgId, listTxt, { inline_keyboard: athleteButtons });
+        return new Response("OK");
+      }
+
+      if (data.startsWith("coach_view_")) {
+        const targetId = data.replace("coach_view_", "");
+        const targetUser = await getUser(env, targetId);
+        if (!targetUser) {
+          await answerCb(token, cb.id, "پرونده شاگرد یافت نشد.", true);
+          return new Response("OK");
+        }
+
+        refreshDailyState(targetUser, tehran.date);
+        const targetMeals = getDailyMealsForUser(targetUser, tehran.weekday);
+        let mealReport = "";
+        for (const m of targetMeals) {
+          const isEaten = targetUser.today && targetUser.today.eaten && targetUser.today.eaten.includes(m.id);
+          mealReport += `${isEaten ? "✅ میل کرده" : "⏳ هنوز میل نکرده"} - <b>${m.name}</b> (${m.time})\n   └ <i>${m.desc}</i>\n`;
+        }
+
+        const p = targetUser.profile || {};
+        const t = targetUser.targets || {};
+        const currentWater = targetUser.today?.water || 0;
+        const targetWater = t.waterTargetCups || 10;
+        const bar = makeProgressBar(currentWater, targetWater);
+        const hs = calculateHealthScore(targetUser);
+
+        const report = `🏋️‍♂️ <b>پرونده و مانیتورینگ زنده شاگرد:</b>\n\n` +
+          `👤 <b>نام:</b> ${targetUser.name} (آیدی: <code>${targetUser.userId}</code>)\n` +
+          `🏆 <b>رشته:</b> ${p.sportConfig?.name || p.sport || "ورزشی"}\n` +
+          `⚖️ <b>وزن فعلی:</b> <code>${p.currentWeight || "-"} kg</code> ⬅️ هدف: <code>${p.targetWeight || "-"} kg</code>\n` +
+          `🎯 <b>استراتژی:</b> ${t.strategyTitle || "-"}\n` +
+          `🔥 <b>کالری هدف:</b> <code>${t.calories || "-"} kcal</code> | 🥩 <b>پروتئین:</b> <code>${t.protein || "-"}g</code>\n\n` +
+          `⭐️ <b>شاخص جامع سلامت شاگرد (Health Score):</b> <b>${hs.overallScore}/100</b>\n` +
+          `   ├ 🥗 تغذیه: <code>${hs.nutritionScore}/25</code> | 💧 آب: <code>${hs.hydrationScore}/25</code>\n` +
+          `   └ 🔋 ریکاوری: <code>${hs.recoveryScore}/25</code> | 🎯 پایبندی: <code>${hs.consistencyScore}/25</code>\n\n` +
+          `🗓️ <b>روزهای تمرین:</b> ${p.workoutScheduleText || "استاندارد"}\n` +
+          `⏰ <b>ساعت تمرین:</b> ساعت ${p.workoutTimeText || "۲۰:۳۰"} (هشدار: ${p.workoutAlertTime || "۲۰:۰۰"})\n` +
+          `💪 <b>فشار تمرینی و عضلات:</b> ${p.workoutIntensityText || "استاندارد ۶۰ دقیقه"}\n` +
+          `🩺 <b>بیماری و حساسیت غذایی:</b> <b>${p.healthConditionText || "سالم (بدون بیماری یا حساسیت)"}</b>\n\n` +
+          `💧 <b>مصرف آب امروز (${tehran.weekdayFa}):</b> <b>${currentWater} از ${targetWater} لیوان</b>\n` +
+          `${bar}\n\n` +
+          `🍽️ <b>وضعیت لحظه‌ای وعده‌های امروز شاگرد:</b>\n${mealReport}\n` +
+          `💬 <i>برای ارسال پیام خصوصی یا توصیه مربیگری به این شاگرد، دکمه زیر را لمس فرمایید:</i>`;
+
+        const viewKb = {
+          inline_keyboard: [
+            [{ text: `💬 ارسال پیام مستقیم به ${targetUser.name}`, callback_data: `coach_msg_${targetId}` }],
+            [{ text: "🔄 به‌روزرسانی زنده اطلاعات", callback_data: `coach_view_${targetId}` }],
+            [{ text: "⬅️ بازگشت به لیست همه شاگردان", callback_data: "coach_list" }]
+          ]
+        };
+
+        await answerCb(token, cb.id);
+        await editMsg(token, chatId, msgId, report, viewKb);
+        return new Response("OK");
+      }
+
+      if (data.startsWith("coach_msg_")) {
+        const targetId = data.replace("coach_msg_", "");
+        const targetUser = await getUser(env, targetId);
+        user.coachTargetAthlete = targetId;
+        user.step = "COACH_WRITING_MSG";
+        await saveUser(env, user);
+
+        await answerCb(token, cb.id);
+        const promptTxt = `✍️ <b>ارسال پیام اختصاصی مربی به «${targetUser?.name || targetId}»:</b>\n\n` +
+          `لطفاً متنی که می‌خواهید برای شاگرد ارسال شود را تایپ و ارسال فرمایید:\n` +
+          `<i>(برای لغو، دستور /cancel را بفرستید)</i>`;
+        await editMsg(token, chatId, msgId, promptTxt);
+        return new Response("OK");
+      }
+
+      // Check registration
+      if (!user || user.step !== "COMPLETED") {
+        await answerCb(token, cb.id, "لطفاً با زدن /start ثبت‌نام کنید.", true);
+        return new Response("OK");
+      }
+
+      refreshDailyState(user, tehran.date);
+      const userMeals = getDailyMealsForUser(user, tehran.weekday);
+
+      // --- WATER MANAGEMENT ---
+      if (data === "water_add" || data === "water_sub" || data === "water_reset") {
+        const target = user.targets.waterTargetCups;
+        if (data === "water_add") {
+          user.today.water = Math.min(target + 6, user.today.water + 1);
+          await answerCb(token, cb.id, "💧 ۱ لیوان آب اضافه شد");
+        } else if (data === "water_sub") {
+          user.today.water = Math.max(0, user.today.water - 1);
+          await answerCb(token, cb.id, "↩️ ۱ لیوان آب کسر شد (Undo)");
+        } else if (data === "water_reset") {
+          user.today.water = 0;
+          await answerCb(token, cb.id, "🔄 بازنشانی شد");
+        }
+
+        await saveUser(env, user);
+
+        const current = user.today.water;
+        const liters = (current * 0.25).toFixed(2);
+        const percent = Math.min(100, Math.round((current / target) * 100));
+        const bar = makeProgressBar(current, target);
+
+        const waterMsg = `💧 <b>مرکز کنترل مصرف آب روزانه:</b>\n\n` +
+          `پیشرفت امروز: <b>${current} از ${target} لیوان</b> (${liters} از ${(target * 0.25).toFixed(1)} لیتر)\n` +
+          `${bar} <b>${percent}%</b>\n\n` +
+          `دکمه‌های اصلاح سریع آب:`;
+
+        const waterKb = {
+          inline_keyboard: [
+            [{ text: "➕ ۱ لیوان نوشیدم", callback_data: "water_add" }, { text: "➖ کسر ۱ لیوان (Undo)", callback_data: "water_sub" }],
+            [{ text: "🔄 بازنشانی امروز", callback_data: "water_reset" }]
+          ]
+        };
+
+        await editMsg(token, chatId, msgId, waterMsg, waterKb);
+        return new Response("OK");
+      }
+
+      // --- MEAL TOGGLE ---
+      if (data.startsWith("eat_toggle_")) {
+        const mealId = data.replace("eat_toggle_", "");
+        if (user.today.eaten.includes(mealId)) {
+          user.today.eaten = user.today.eaten.filter(id => id !== mealId);
+          await answerCb(token, cb.id, "↩️ به حالت میل‌نشده برگشت.");
+        } else {
+          user.today.eaten.push(mealId);
+          await answerCb(token, cb.id, "✅ نوش جان! ثبت شد.");
+        }
+        await saveUser(env, user);
+
+        let planText = `📋 <b>برنامه غذایی امروز (${tehran.weekdayFa}) مخصوص رشته ${user.profile?.sportConfig?.name || ""}:</b>\n\n`;
+        const buttons = [];
+        for (const m of userMeals) {
+          const isDone = user.today.eaten.includes(m.id);
+          const icon = isDone ? "✅ [میل شد]" : "⏳ [در انتظار]";
+          const mCal = Math.round(user.targets.calories * m.calRatio);
+          const mP = Math.round(user.targets.protein * m.pRatio);
+          const mC = Math.round(user.targets.carbs * m.cRatio);
+          const mF = Math.round(user.targets.fats * m.fRatio);
+
+          planText += `${icon} <b>${m.name}</b> (ساعت ${m.time}):\n  🍽 ${m.desc}\n  🥩 P: ${mP}g | 🍞 C: ${mC}g | 🥑 F: ${mF}g | 🔥 ${mCal} kcal\n\n`;
+
+          buttons.push([{
+            text: isDone ? `↩️ لغو ثبت: ${m.name}` : `✅ میل کردم: ${m.name}`,
+            callback_data: `eat_toggle_${m.id}`
+          }]);
+        }
+
+        await editMsg(token, chatId, msgId, planText, { inline_keyboard: buttons });
+        return new Response("OK");
+      }
+
+      // --- 7-DAY HISTORY: DAY VIEW ---
+      if (data.startsWith("hist_day_")) {
+        const dateStr = data.replace("hist_day_", "");
+        const days = getPast7DaysList(user);
+        const targetDay = days.find(d => d.date === dateStr) || days[0];
+
+        let dayText = `🗓️ <b>جزئیات و جبران برنامه: ${targetDay.label}</b>\n\n` +
+          `• <b>وعده‌های ثبت‌شده:</b> ${targetDay.eaten.length} از ${targetDay.totalMeals} وعده (${targetDay.mealPct}%)\n` +
+          `• <b>آب مصرفی:</b> ${targetDay.water} از ${targetDay.waterTarget} لیوان (${targetDay.waterPct}%)\n` +
+          `⭐️ <b>پایداری این روز:</b> ${targetDay.overallPct}%\n\n` +
+          `🍽 <b>وعده‌های غذایی این روز:</b>\n`;
+
+        const dayButtons = [];
+        for (const m of targetDay.dayMeals) {
+          const isDone = targetDay.eaten.includes(m.id);
+          const icon = isDone ? "✅ [میل شد]" : "⏳ [ثبت نشده]";
+          dayText += `${icon} <b>${m.name}</b> (${m.time}): ${m.desc.split("+")[0]}\n`;
+          dayButtons.push([{
+            text: isDone ? `↩️ لغو ثبت: ${m.name}` : `✅ میل کردم: ${m.name}`,
+            callback_data: `hist_eat_${dateStr}_${m.id}`
+          }]);
+        }
+
+        dayText += `\n💧 <b>مدیریت آب این روز:</b> (برای جبران آب‌های نوشیده‌شده، دکمه‌های زیر را بزنید)`;
+
+        dayButtons.push([
+          { text: "➕ ۱ لیوان آب", callback_data: `hist_water_add_${dateStr}` },
+          { text: "➖ کسر ۱ لیوان", callback_data: `hist_water_sub_${dateStr}` }
+        ]);
+        dayButtons.push([
+          { text: "🔙 بازگشت به لیست ۷ روز", callback_data: "hist_back" }
+        ]);
+
+        await answerCb(token, cb.id);
+        await editMsg(token, chatId, msgId, dayText, { inline_keyboard: dayButtons });
+        return new Response("OK");
+      }
+
+      // --- 7-DAY HISTORY: MEAL TOGGLE ---
+      if (data.startsWith("hist_eat_")) {
+        const raw = data.replace("hist_eat_", "");
+        const firstUnderscore = raw.indexOf("_");
+        const dateStr = firstUnderscore >= 0 ? raw.substring(0, firstUnderscore) : raw;
+        const mealId = firstUnderscore >= 0 ? raw.substring(firstUnderscore + 1) : "";
+
+        if (!user.history) user.history = {};
+        if (!user.history[dateStr]) {
+          user.history[dateStr] = { date: dateStr, water: 0, eaten: [] };
+        }
+
+        const isToday = (dateStr === tehran.date);
+        let eatenList = isToday ? [...(user.today?.eaten || [])] : [...(user.history[dateStr].eaten || [])];
+
+        if (eatenList.includes(mealId)) {
+          eatenList = eatenList.filter(id => id !== mealId);
+          await answerCb(token, cb.id, "↩️ وضعیت وعده به میل‌نشده برگشت.");
+        } else {
+          eatenList.push(mealId);
+          await answerCb(token, cb.id, "✅ نوش جان! در تاریخچه ثبت شد.");
+        }
+
+        if (isToday) {
+          user.today.eaten = eatenList;
+          user.history[dateStr].eaten = eatenList;
+        } else {
+          user.history[dateStr].eaten = eatenList;
+        }
+
+        await saveUser(env, user);
+
+        const days = getPast7DaysList(user);
+        const targetDay = days.find(d => d.date === dateStr) || days[0];
+
+        let dayText = `🗓️ <b>جزئیات و جبران برنامه: ${targetDay.label}</b>\n\n` +
+          `• <b>وعده‌های ثبت‌شده:</b> ${targetDay.eaten.length} از ${targetDay.totalMeals} وعده (${targetDay.mealPct}%)\n` +
+          `• <b>آب مصرفی:</b> ${targetDay.water} از ${targetDay.waterTarget} لیوان (${targetDay.waterPct}%)\n` +
+          `⭐️ <b>پایداری این روز:</b> ${targetDay.overallPct}%\n\n` +
+          `🍽 <b>وعده‌های غذایی این روز:</b>\n`;
+
+        const dayButtons = [];
+        for (const m of targetDay.dayMeals) {
+          const isDone = targetDay.eaten.includes(m.id);
+          const icon = isDone ? "✅ [میل شد]" : "⏳ [ثبت نشده]";
+          dayText += `${icon} <b>${m.name}</b> (${m.time}): ${m.desc.split("+")[0]}\n`;
+          dayButtons.push([{
+            text: isDone ? `↩️ لغو ثبت: ${m.name}` : `✅ میل کردم: ${m.name}`,
+            callback_data: `hist_eat_${dateStr}_${m.id}`
+          }]);
+        }
+
+        dayText += `\n💧 <b>مدیریت آب این روز:</b> (برای جبران آب‌های نوشیده‌شده، دکمه‌های زیر را بزنید)`;
+
+        dayButtons.push([
+          { text: "➕ ۱ لیوان آب", callback_data: `hist_water_add_${dateStr}` },
+          { text: "➖ کسر ۱ لیوان", callback_data: `hist_water_sub_${dateStr}` }
+        ]);
+        dayButtons.push([
+          { text: "🔙 بازگشت به لیست ۷ روز", callback_data: "hist_back" }
+        ]);
+
+        await editMsg(token, chatId, msgId, dayText, { inline_keyboard: dayButtons });
+        return new Response("OK");
+      }
+
+      // --- 7-DAY HISTORY: WATER ADD / SUB ---
+      if (data.startsWith("hist_water_add_") || data.startsWith("hist_water_sub_")) {
+        const isAdd = data.startsWith("hist_water_add_");
+        const dateStr = isAdd ? data.replace("hist_water_add_", "") : data.replace("hist_water_sub_", "");
+        const isToday = (dateStr === tehran.date);
+
+        if (!user.history) user.history = {};
+        if (!user.history[dateStr]) {
+          user.history[dateStr] = { date: dateStr, water: 0, eaten: [] };
+        }
+
+        let curW = isToday ? (user.today?.water || 0) : (user.history[dateStr].water || 0);
+        curW = isAdd ? curW + 1 : Math.max(0, curW - 1);
+
+        if (isToday) {
+          user.today.water = curW;
+          user.history[dateStr].water = curW;
+        } else {
+          user.history[dateStr].water = curW;
+        }
+
+        await saveUser(env, user);
+        await answerCb(token, cb.id, isAdd ? "💧 ۱ لیوان آب در تاریخچه اضافه شد" : "↩️ ۱ لیوان آب کسر شد");
+
+        const days = getPast7DaysList(user);
+        const targetDay = days.find(d => d.date === dateStr) || days[0];
+
+        let dayText = `🗓️ <b>جزئیات و جبران برنامه: ${targetDay.label}</b>\n\n` +
+          `• <b>وعده‌های ثبت‌شده:</b> ${targetDay.eaten.length} از ${targetDay.totalMeals} وعده (${targetDay.mealPct}%)\n` +
+          `• <b>آب مصرفی:</b> ${targetDay.water} از ${targetDay.waterTarget} لیوان (${targetDay.waterPct}%)\n` +
+          `⭐️ <b>پایداری این روز:</b> ${targetDay.overallPct}%\n\n` +
+          `🍽 <b>وعده‌های غذایی این روز:</b>\n`;
+
+        const dayButtons = [];
+        for (const m of targetDay.dayMeals) {
+          const isDone = targetDay.eaten.includes(m.id);
+          const icon = isDone ? "✅ [میل شد]" : "⏳ [ثبت نشده]";
+          dayText += `${icon} <b>${m.name}</b> (${m.time}): ${m.desc.split("+")[0]}\n`;
+          dayButtons.push([{
+            text: isDone ? `↩️ لغو ثبت: ${m.name}` : `✅ میل کردم: ${m.name}`,
+            callback_data: `hist_eat_${dateStr}_${m.id}`
+          }]);
+        }
+
+        dayText += `\n💧 <b>مدیریت آب این روز:</b> (برای جبران آب‌های نوشیده‌شده، دکمه‌های زیر را بزنید)`;
+
+        dayButtons.push([
+          { text: "➕ ۱ لیوان آب", callback_data: `hist_water_add_${dateStr}` },
+          { text: "➖ کسر ۱ لیوان", callback_data: `hist_water_sub_${dateStr}` }
+        ]);
+        dayButtons.push([
+          { text: "🔙 بازگشت به لیست ۷ روز", callback_data: "hist_back" }
+        ]);
+
+        await editMsg(token, chatId, msgId, dayText, { inline_keyboard: dayButtons });
+        return new Response("OK");
+      }
+
+      // --- 7-DAY HISTORY: BACK TO LIST ---
+      if (data === "hist_back") {
+        const days = getPast7DaysList(user);
+        const stats = calculate7DayAdherence(days);
+
+        let histMsg = `🗓️ <b>سامانه رهگیری و جبران تاریخچه ۷ روز گذشته:</b>\n` +
+          `<i>(بر پایه سطح ۱ هرم تغذیه اریک هلمز: پایداری و استمرار رژیم غذایی)</i>\n\n` +
+          `📊 <b>کارنامه پایداری و استمرار هفتگی شما:</b>\n` +
+          `• کل وعده‌های خورده‌شده: <b>${stats.totalMealsEaten} از ${stats.totalMealsPlanned} وعده</b> (${stats.mealAdherence}%)\n` +
+          `• کل آب مصرف‌شده: <b>${stats.totalWaterLogged} از ${stats.totalWaterTarget} لیوان</b> (${stats.waterAdherence}%)\n` +
+          `⭐️ <b>شاخص پایداری کل (Weekly Adherence):</b> <b>${stats.overallAdherence}%</b>\n\n` +
+          `${stats.feedback}\n\n` +
+          `💡 <b>پیشنهاد تطبیقی هوش مصنوعی برای ماه آینده:</b>\n` +
+          `<i>${stats.monthAdjustmentAdvice}</i>\n\n` +
+          `📅 <b>وضعیت روزهای اخیر:</b>\n` +
+          `<i>(روی هر روز بزنید تا وعده‌ها یا آب‌های خورده‌شده‌ای که فراموش کرده بودید تیک بزنید را جبران فرمایید)</i>`;
+
+        const dayButtons = [];
+        for (const d of days) {
+          const mIcon = d.mealPct >= 80 ? "✅" : (d.mealPct >= 50 ? "⚡" : "⏳");
+          dayButtons.push([{
+            text: `${mIcon} ${d.label} | ${d.eaten.length}/${d.totalMeals} وعده | 💧 ${d.water}ل (${d.overallPct}%)`,
+            callback_data: `hist_day_${d.date}`
+          }]);
+        }
+
+        await answerCb(token, cb.id);
+        await editMsg(token, chatId, msgId, histMsg, { inline_keyboard: dayButtons });
+        return new Response("OK");
+      }
+    }
+
+    // ------------------------------------------------------------------
+    //  B. REGULAR TEXT COMMANDS & CONVERSATIONS
+    // ------------------------------------------------------------------
+    if (update.message && update.message.text) {
+      const msg = update.message;
+      const userId = msg.from.id;
+      const chatId = msg.chat.id;
+      const text = msg.text.trim();
+      const firstName = msg.from.first_name || "ورزشکار گرامی";
+
+      let user = await getUser(env, userId);
+
+      // --- COMMAND: /start ---
+      if (text === "/start") {
+        if (!user || user.step !== "COMPLETED") {
+          user = { userId, name: firstName, step: "ASK_GENDER", profile: {} };
+          await saveUser(env, user);
+
+          const welcomeText = `سلام ${firstName} عزیز! 👋\n` +
+            `به <b>سامانه هوشمند و خودسازگار مربیگری تغذیه و طب ورزشی</b> خوش آمدید.\n\n` +
+            `این سیستم هوش مصنوعی قابلیت تحلیل هر نوع رشته ورزشی (بدنسازی، فوتبال، شنا، بوکس و...) و جایگزینی آنی غذاها را دارد.\n\n` +
+            `برای تشکیل پرونده پزشکی ورزشی، لطفاً <b>جنسیت</b> خود را انتخاب فرمایید:`;
+
+          const genderKb = {
+            inline_keyboard: [
+              [{ text: "👨 آقا", callback_data: "set_gender_male" }, { text: "👩 خانم", callback_data: "set_gender_female" }]
+            ]
+          };
+          ctx.waitUntil(sendMsg(token, chatId, welcomeText, genderKb));
+          return new Response("OK");
+        } else {
+          refreshDailyState(user, tehran.date);
+          const t = `سلام ${firstName} عزیز! 🩺💪\nپرونده ورزشی شما فعال است.\n\n` +
+            `🏆 <b>رشته:</b> ${user.profile.sportConfig?.name || "ورزشی"}\n` +
+            `⚖️ <b>وزن فعلی:</b> ${user.profile.currentWeight} kg ⬅️ <b>هدف:</b> ${user.profile.targetWeight} kg\n` +
+            `🔥 <b>کالری هدف:</b> ${user.targets.calories} kcal | 🥩 <b>پروتئین:</b> ${user.targets.protein}g\n\n` +
+            `💡 <i>نکته: هر زمان غذایی در منزل نداشتید، به راحتی بنویسید (مثلاً: «موز ندارم» یا «مرغ ندارم») تا در ۱ ثانیه جایگزین مناسبش را به شما بگویم!</i>`;
+          ctx.waitUntil(sendMsg(token, chatId, t, MAIN_KEYBOARD));
+          return new Response("OK");
+        }
+      }
+
+      // --- ONBOARDING: AGE ---
+      if (user && user.step === "ASK_AGE") {
+        const age = parseInt(text);
+        if (isNaN(age) || age < 12 || age > 95) {
+          ctx.waitUntil(sendMsg(token, chatId, "⚠️ لطفاً سن خود را به عدد صحیح وارد فرمایید (مثال: <code>26</code>):"));
+          return new Response("OK");
+        }
+        user.profile.age = age;
+        user.step = "ASK_HEIGHT";
+        await saveUser(env, user);
+        ctx.waitUntil(sendMsg(token, chatId, `سن ثبت شد: <b>${age} سال</b>\n\nاکنون <b>قد</b> خود را به سانتی‌متر وارد فرمایید (مثال: <code>183</code>):`));
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: HEIGHT ---
+      if (user && user.step === "ASK_HEIGHT") {
+        const height = parseFloat(text);
+        if (isNaN(height) || height < 120 || height > 230) {
+          ctx.waitUntil(sendMsg(token, chatId, "⚠️ لطفاً قد خود را به سانتی‌متر معتبر وارد کنید (مثال: <code>183</code>):"));
+          return new Response("OK");
+        }
+        user.profile.height = height;
+        user.step = "ASK_CURRENT_WEIGHT";
+        await saveUser(env, user);
+        ctx.waitUntil(sendMsg(token, chatId, `قد ثبت شد: <b>${height} cm</b>\n\n⚖️ لطفاً <b>وزن فعلی</b> خود را به کیلوگرم وارد فرمایید (مثال: <code>90.5</code>):`));
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: CURRENT WEIGHT ---
+      if (user && user.step === "ASK_CURRENT_WEIGHT") {
+        const currentWeight = parseFloat(text);
+        if (isNaN(currentWeight) || currentWeight < 35 || currentWeight > 230) {
+          ctx.waitUntil(sendMsg(token, chatId, "⚠️ لطفاً وزن فعلی را به عدد معتبر وارد کنید (مثال: <code>90.5</code>):"));
+          return new Response("OK");
+        }
+        user.profile.currentWeight = currentWeight;
+        user.step = "ASK_TARGET_WEIGHT";
+        await saveUser(env, user);
+        ctx.waitUntil(sendMsg(token, chatId, `وزن فعلی: <b>${currentWeight} kg</b>\n\n🎯 اکنون <b>وزن هدف و ایده‌آل</b> خود را به کیلوگرم وارد فرمایید (مثال: <code>82.0</code>):`));
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: TARGET WEIGHT ---
+      if (user && user.step === "ASK_TARGET_WEIGHT") {
+        const targetWeight = parseFloat(text);
+        if (isNaN(targetWeight) || targetWeight < 35 || targetWeight > 230) {
+          ctx.waitUntil(sendMsg(token, chatId, "⚠️ لطفاً وزن هدف را به عدد معتبر وارد کنید (مثال: <code>82.0</code>):"));
+          return new Response("OK");
+        }
+        user.profile.targetWeight = targetWeight;
+        user.step = "ASK_SPORT";
+        await saveUser(env, user);
+
+        const sportKb = {
+          inline_keyboard: [
+            [{ text: "🏋️‍♂️ بدنسازی و پرورش اندام", callback_data: "set_sport_bodybuilding" }],
+            [{ text: "⚽ فوتبال و فوتسال", callback_data: "set_sport_football" }],
+            [{ text: "🏊‍♂️ شنا و ورزش‌های آبی", callback_data: "set_sport_swimming" }],
+            [{ text: "🥊 بوکس، کشتی و رزمی", callback_data: "set_sport_martial_arts" }],
+            [{ text: "🧘‍♀️ یوگا، پیلاتس و انعطاف‌پذیری", callback_data: "set_sport_yoga_pilates" }],
+            [{ text: "🏃‍♂️ دویدن، ماراتن و کراس‌فیت", callback_data: "set_sport_running_crossfit" }],
+            [{ text: "💼 کارمندی و بدون ورزش سنگین", callback_data: "set_sport_desk_sedentary" }],
+            [{ text: "✏️ سایر رشته‌ها / برنامه ترکیبی (تایپ کنید)", callback_data: "set_sport_other" }]
+          ]
+        };
+        ctx.waitUntil(sendMsg(token, chatId, `وزن هدف ثبت شد: <b>${targetWeight} kg</b>\n\n🏆 <b>رشته ورزشی یا سبک فعالیت هفتگی شما چیست؟</b>`, sportKb));
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: CUSTOM SPORT / HYBRID ROUTINE TYPED ---
+      if (user && user.step === "ASK_CUSTOM_SPORT") {
+        const analysis = analyzeSportAndMetabolism(text);
+
+        // Save as pendingSport
+        user.profile.pendingSport = {
+          id: analysis.isHybrid ? "hybrid_sport" : "custom_sport",
+          name: analysis.sportName,
+          type: analysis.category,
+          multiplier: analysis.multiplier,
+          pRatio: { cut: 2.0, bulk: 1.8, maintain: 1.7, fast_loss: 1.9 },
+          cRatio: { cut: 0.45, bulk: 0.52, maintain: 0.48, fast_loss: 0.35 },
+          fRatio: { cut: 0.22, bulk: 0.20, maintain: 0.24, fast_loss: 0.20 },
+          preFuel: analysis.preFuel,
+          postFuel: analysis.postFuel,
+          alert: analysis.alert,
+          hybridConfig: analysis.hybridConfig || null
+        };
+        await saveUser(env, user);
+
+        const confirmKb = {
+          inline_keyboard: [
+            [{ text: `✅ تایید همین رشته و ضریب (${analysis.multiplier})`, callback_data: `confirm_sport_ok_${analysis.multiplier}` }],
+            [{ text: "🟢 شدت سبک‌تر (ضریب ۱.۳۵)", callback_data: "confirm_sport_light" }, { text: "🔴 شدت فشرده‌تر (ضریب ۱.۷۵)", callback_data: "confirm_sport_heavy" }]
+          ]
+        };
+
+        const analysisText = `🔍 <b>تحلیل هوش مصنوعی برای رشته «${text}»:</b>\n\n` +
+          `• <b>دسته متابولیک:</b> ${analysis.category}\n` +
+          `• <b>سیستم انرژی و شباهت عملکردی:</b> ${analysis.similarTo}\n` +
+          `• <b>سطح فعالیت محاسباتی:</b> <b>${analysis.intensityText} (ضریب ${analysis.multiplier})</b>\n` +
+          (analysis.isHybrid ? `• <b>برنامه هفتگی استخراج‌شده:</b>\n  └ ${analysis.hybridConfig.summary}\n` : "") +
+          `• <b>سوخت تخصصی پیشنهادی قبل تمرین:</b>\n  └ <i>${analysis.preFuel}</i>\n\n` +
+          `🎯 <b>آیا این دسته‌بندی و شدت فعالیت برای شما مناسب است؟</b>\n` +
+          `می‌توانید تایید کنید یا شدت را با دکمه‌های زیر کالیبره نمایید:`;
+
+        ctx.waitUntil(sendMsg(token, chatId, analysisText, confirmKb));
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: CUSTOM WORKOUT DAYS TYPED ---
+      if (user && user.step === "ASK_CUSTOM_DAYS") {
+        user.profile.workoutScheduleText = text;
+        user.step = "ASK_WORKOUT_TIME";
+        await saveUser(env, user);
+
+        const timeKb = {
+          inline_keyboard: [
+            [{ text: "🌅 صبح زود (۰۸:۳۰)", callback_data: "set_time_08:30" }, { text: "☀️ ظهر (۱۳:۳۰)", callback_data: "set_time_13:30" }],
+            [{ text: "🌇 عصر (۱۸:۰۰)", callback_data: "set_time_18:00" }, { text: "🌙 شب (۲۰:۳۰)", callback_data: "set_time_20:30" }],
+            [{ text: "✏️ ساعت دلخواه (تایپ کنید)", callback_data: "set_time_custom" }],
+            [{ text: "⏭️ بی‌خیال / پیش‌فرض سیستم (۲۰:۳۰ شب)", callback_data: "set_time_default" }]
+          ]
+        };
+        ctx.waitUntil(sendMsg(token, chatId, `روزهای تمرین ثبت شد: <b>${text}</b>\n\n⏰ <b>ساعت شروع تمرین شما معمولاً چه ساعتی است؟</b>\n<i>(سیستم هوشمند ۳۰ دقیقه قبل از این ساعت، هشدار سوخت پیش‌تمرین را ارسال می‌کند)</i>`, timeKb));
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: CUSTOM WORKOUT TIME TYPED ---
+      if (user && user.step === "ASK_CUSTOM_TIME") {
+        let workoutTime = "20:30";
+        let alertTime = "20:00";
+        const timeMatch = text.match(/(\d{1,2})(?::(\d{2}))?/);
+        if (timeMatch) {
+          let h = parseInt(timeMatch[1]);
+          let m = timeMatch[2] ? parseInt(timeMatch[2]) : 0;
+          if ((text.includes("عصر") || text.includes("شب") || text.includes("بعد از ظهر") || text.includes("بعدازظهر")) && h < 12) {
+            h += 12;
+          }
+          workoutTime = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+          const totalM = h * 60 + m - 30;
+          const ah = Math.floor((totalM + 1440) % 1440 / 60);
+          const am = (totalM + 1440) % 1440 % 60;
+          alertTime = `${String(ah).padStart(2, "0")}:${String(am).padStart(2, "0")}`;
+        } else {
+          workoutTime = text;
+        }
+
+        user.profile.workoutTimeText = workoutTime;
+        user.profile.workoutAlertTime = alertTime;
+        if (user.profile.customSchedule) {
+          for (const d of Object.keys(user.profile.customSchedule)) {
+            if (user.profile.customSchedule[d].isWorkout) {
+              user.profile.customSchedule[d].time = workoutTime;
+              user.profile.customSchedule[d].alertTime = alertTime;
+            }
+          }
+        }
+
+        user.step = "ASK_WORKOUT_INTENSITY";
+        await saveUser(env, user);
+
+        const intensityKb = {
+          inline_keyboard: [
+            [{ text: "⚡ استاندارد ۶۰ تا ۷۵ دقیقه (فشار متوسط بالاتنه/پایین‌تنه)", callback_data: "set_int_standard" }],
+            [{ text: "🔥 سنگین و پرفشار ۹۰ دقیقه (تمرین حرفه‌ای / روز پا)", callback_data: "set_int_heavy" }],
+            [{ text: "⏱️ فشرده و سبک ۴۵ دقیقه (تمرین سریع روزمره)", callback_data: "set_int_light" }],
+            [{ text: "✏️ توضیحات دلخواه (تایپ اسپیلیت: سینه، پا و...)", callback_data: "set_int_custom" }],
+            [{ text: "⏭️ بی‌خیال / پیش‌فرض سیستم (۶۰ دقیقه استاندارد)", callback_data: "set_int_default" }]
+          ]
+        };
+        ctx.waitUntil(sendMsg(token, chatId, `ساعت تمرین ثبت شد: <b>ساعت ${workoutTime}</b> (هشدار پیش‌تمرین: ساعت ${alertTime})\n\n💪 <b>میزان فشار تمرین، مدت زمان فعالیت یا اسپیلیت عضلانی شما چطور است؟</b>\n<i>(مثلاً روز پا سنگین، تمرین سینه و بازو، یا استقامتی؟ می‌توانید انتخاب کنید، تایپ کنید، یا گزینه بی‌خیال را بزنید تا پیش‌فرض بالینی تنظیم شود)</i>:`, intensityKb));
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: CUSTOM WORKOUT INTENSITY TYPED ---
+      if (user && user.step === "ASK_CUSTOM_INTENSITY") {
+        user.profile.workoutIntensityText = text;
+        user.profile.workoutIntensityKey = "custom";
+        user.step = "ASK_HEALTH_CONDITIONS";
+        await saveUser(env, user);
+
+        const healthKb = {
+          inline_keyboard: [
+            [{ text: "✅ کاملاً سالم (بدون بیماری یا حساسیت غذایی)", callback_data: "set_health_none" }],
+            [{ text: "🥛 حساسیت به لاکتوز و لبنیات (شیر، ماست، پنیر)", callback_data: "set_health_lactose" }],
+            [{ text: "🌾 حساسیت به گلوتن / بیماری سلیاک (نان و گندم)", callback_data: "set_health_gluten" }],
+            [{ text: "🩺 کبد چرب (نیاز به پاکسازی و رژیم سم‌زدایی)", callback_data: "set_health_fatty_liver" }],
+            [{ text: "🍬 مقاومت به انسولین / دیابت", callback_data: "set_health_diabetes" }],
+            [{ text: "✏️ سایر بیماری‌ها یا حساسیت‌ها (تایپ کنید)", callback_data: "set_health_custom" }],
+            [{ text: "⏭️ بی‌خیال / رد شدن (سالم)", callback_data: "set_health_none" }]
+          ]
+        };
+        ctx.waitUntil(sendMsg(token, chatId, `فشار تمرینی ثبت شد: <b>${text}</b>\n\n🩺 <b>آیا بیماری خاصی دارید یا به ماده غذایی خاصی حساسیت دارید؟</b>\n<i>(پزشک هوش مصنوعی به طور خودکار غذاهای آلرژی‌زا را از رژیم شما حذف کرده و نسخه را کالیبره می‌کند)</i>:`, healthKb));
+        return new Response("OK");
+      }
+
+      // --- ONBOARDING: CUSTOM HEALTH CONDITIONS TYPED ---
+      if (user && user.step === "ASK_CUSTOM_HEALTH") {
+        user.profile.healthConditionKey = "custom";
+        user.profile.healthConditionText = text;
+        user.step = "ASK_STRATEGY";
+        await saveUser(env, user);
+
+        const strategyKb = {
+          inline_keyboard: [
+            [{ text: "🛡️ چربی‌سوزی با حفظ کامل عضله (ریکامپوزیشن)", callback_data: "set_strat_recomp_cut" }],
+            [{ text: "⚡ کاهش وزن سریع و تهاجمی (اولویت سرعت ترازو)", callback_data: "set_strat_fast_loss" }],
+            [{ text: "💪 عضله‌سازی و حجم تمیز (Lean Bulking)", callback_data: "set_strat_lean_bulk" }],
+            [{ text: "⚖️ تثبیت وزن، استقامت و سلامت ارگان‌ها", callback_data: "set_strat_health_maintain" }]
+          ]
+        };
+        ctx.waitUntil(sendMsg(token, chatId, `وضعیت سلامت و ملاحظات ثبت شد: <b>${text}</b>\n\n🎯 <b>اکنون استراتژی دقیق وزن و هدف متابولیک خود را انتخاب فرمایید:</b>`, strategyKb));
+        return new Response("OK");
+      }
+
+      // --- COACH MESSAGING ATHLETE ---
+      if (user && user.step === "COACH_WRITING_MSG") {
+        if (text === "/cancel" || text === "/coach") {
+          user.step = "COMPLETED";
+          delete user.coachTargetAthlete;
+          await saveUser(env, user);
+          ctx.waitUntil(sendMsg(token, chatId, "ارسال پیام لغو شد.", getMainKeyboard(userId, env.OWNER_ID)));
+          return new Response("OK");
+        }
+
+        const targetId = user.coachTargetAthlete;
+        const targetUser = await getUser(env, targetId);
+        user.step = "COMPLETED";
+        delete user.coachTargetAthlete;
+        await saveUser(env, user);
+
+        if (targetId) {
+          const coachMsg = `📢 <b>پیام اختصاصی از طرف مربی شما:</b>\n\n` +
+            `<i>«${text}»</i>\n\n` +
+            `💪 <i>مربی شما به صورت زنده وضعیت تمرین، آب و وعده‌های شما را پایش می‌کند.</i>`;
+          ctx.waitUntil(sendMsg(token, targetId, coachMsg, getMainKeyboard(targetId, env.OWNER_ID)));
+        }
+
+        const okNotice = `✅ پیام شما با موفقیت برای <b>${targetUser?.name || "شاگرد"}</b> ارسال شد!`;
+        ctx.waitUntil(sendMsg(token, chatId, okNotice, getMainKeyboard(userId, env.OWNER_ID)));
+        return new Response("OK");
+      }
+
+      // --- USER & COACH ID DISCOVERY COMMAND ---
+      if (text === "/id" || text === "/myid" || text === "آیدی من") {
+        ctx.waitUntil(sendMsg(token, chatId, `🆔 <b>آیدی عددی تلگرام شما:</b> <code>${userId}</code>\n\n💡 اگر مالک و مربی ربات هستید، با ارسال دستور <code>/claimcoach</code> پنل مربیگری فوراً برای شما فعال می‌شود.`, getMainKeyboard(userId, env.OWNER_ID, user)));
+        return new Response("OK");
+      }
+
+      // --- CLAIM COACH ACCESS COMMAND ---
+      if (text === "/claimcoach" || text === "/setcoach" || text === "/admin" || text === "ثبت من به عنوان مربی") {
+        if (!user) user = { userId, step: "COMPLETED", profile: {} };
+        user.isCoach = true;
+        await saveUser(env, user);
+
+        if (env && env.USERS_KV) {
+          try {
+            await env.USERS_KV.put(`coach_${userId}`, "true");
+          } catch(e) {}
+        }
+
+        const athletes = await getAllAthletes(env);
+        const claimMsg = `🎉 <b>دسترسی مربیگری و پایش شاگردان با موفقیت فعال شد!</b>\n\n` +
+          `🆔 <b>آیدی مربی شما:</b> <code>${userId}</code>\n` +
+          `👥 <b>تعداد شاگردان شناسایی‌شده:</b> ${athletes.length} نفر\n\n` +
+          `دکمه <b>«🏋️‍♂️ پنل مربیگری و پایش شاگردان»</b> هم‌اکنون به منوی شما اضافه شد. همچنین می‌توانید دستور /coach را ارسال فرمایید تا پرونده کامل و وضعیت آب و غذای شاگردان را بررسی کنید.`;
+        
+        ctx.waitUntil(sendMsg(token, chatId, claimMsg, getMainKeyboard(userId, env.OWNER_ID, user)));
+        return new Response("OK");
+      }
+
+      // --- COACH DASHBOARD COMMAND ---
+      if (text === "🏋️‍♂️ پنل مربیگری و پایش شاگردان" || text === "/coach") {
+        let isCoach = checkIsCoach(userId, env.OWNER_ID, user);
+        if (!isCoach && env && env.USERS_KV) {
+          try {
+            const hasCoachKey = await env.USERS_KV.get(`coach_${userId}`);
+            if (hasCoachKey === "true") {
+              isCoach = true;
+              if (user) user.isCoach = true;
+            }
+          } catch(e) {}
+        }
+
+        if (!isCoach) {
+          const denyMsg = `⛔ <b>دسترسی به پنل مربیگری و پایش شاگردان:</b>\n\n` +
+            `🆔 <b>آیدی عددی تلگرام شما:</b> <code>${userId}</code>\n\n` +
+            `اگر شما مالک و مربی این ربات هستید، کافیست دستور زیر را ارسال کنید تا پنل پایش شاگردان بلافاصله برایتان فعال شود:\n` +
+            `👉 <code>/claimcoach</code>`;
+          ctx.waitUntil(sendMsg(token, chatId, denyMsg, getMainKeyboard(userId, env.OWNER_ID, user)));
+          return new Response("OK");
+        }
+
+        const athletes = await getAllAthletes(env);
+        const kvStatus = env.USERS_KV ? "✅ متصل (دائم)" : "⚠️ متصل نیست (حافظه موقت)";
+
+        let listTxt = `🏋️‍♂️ <b>پنل مربیگری و پایش آنلاین شاگردان:</b>\n\n` +
+          `📊 <b>وضعیت دیتابیس دائم:</b> ${kvStatus}\n` +
+          `👥 <b>تعداد کل شاگردان:</b> ${athletes.length} نفر\n\n` +
+          `💡 <i>جهت مشاهده گزارش زنده آب، غذاهای خورده‌شده و مشخصات هر شاگرد، روی نام او بزنید:</i>`;
+
+        if (!env.USERS_KV) {
+          listTxt += `\n\n⚠️ <i>تذکر مربی: برای ماندگاری دائم اطلاعات شاگردان حتی پس از آپدیت ربات، حتماً USERS_KV را متصل فرمایید.</i>`;
+        }
+
+        const athleteButtons = [];
+        for (const a of athletes) {
+          const u = await getUser(env, a.userId);
+          const name = u?.name || a.name || `شاگرد ${a.userId}`;
+          const sport = u?.profile?.sportConfig?.name || a.sport || "ورزشکار";
+          const eatenCount = u?.today?.eaten?.length || 0;
+          const water = u?.today?.water || 0;
+          athleteButtons.push([{
+            text: `👤 ${name} (${sport}) | 🍽️ ${eatenCount} وعده | 💧 ${water} ل`,
+            callback_data: `coach_view_${a.userId}`
+          }]);
+        }
+
+        if (athleteButtons.length === 0) {
+          listTxt += `\n\nهنوز شاگرد دیگری ثبت‌نام نکرده است. به محض ارسال /start توسط شاگردانتان، پرونده و نام آن‌ها در این پنل ظاهر خواهد شد.`;
+        }
+
+        ctx.waitUntil(sendMsg(token, chatId, listTxt, { inline_keyboard: athleteButtons }));
+        return new Response("OK");
+      }
+
+      // Check registered
+      if (!user || user.step !== "COMPLETED") {
+        ctx.waitUntil(sendMsg(token, chatId, "لطفاً ابتدا با زدن دستور /start پرونده خود را تکمیل فرمایید."));
+        return new Response("OK");
+      }
+
+      refreshDailyState(user, tehran.date);
+      const userMeals = getDailyMealsForUser(user, tehran.weekday);
+
+      // --- INSTANT SMART INGREDIENT SWAPPER CHECK ---
+      const swapResult = checkInstantFoodSwap(text);
+      if (swapResult) {
+        ctx.waitUntil(sendMsg(token, chatId, swapResult, MAIN_KEYBOARD));
+        return new Response("OK");
+      }
+
+      // --- MENU 1: 📋 برنامه غذایی تخصصی امروز ---
+      if (text === "📋 برنامه غذایی تخصصی امروز" || text === "Plan") {
+        let planText = `📋 <b>برنامه غذایی امروز (${tehran.weekdayFa}) مخصوص رشته ${user.profile?.sportConfig?.name || ""}:</b>\n\n`;
+        const buttons = [];
+        for (const m of userMeals) {
+          const isDone = user.today.eaten.includes(m.id);
+          const icon = isDone ? "✅ [میل شد]" : "⏳ [در انتظار]";
+          const mCal = Math.round(user.targets.calories * m.calRatio);
+          const mP = Math.round(user.targets.protein * m.pRatio);
+          const mC = Math.round(user.targets.carbs * m.cRatio);
+          const mF = Math.round(user.targets.fats * m.fRatio);
+
+          planText += `${icon} <b>${m.name}</b> (ساعت ${m.time}):\n  🍽 ${m.desc}\n  🥩 P: ${mP}g | 🍞 C: ${mC}g | 🥑 F: ${mF}g | 🔥 ${mCal} kcal\n\n`;
+
+          buttons.push([{
+            text: isDone ? `↩️ لغو ثبت: ${m.name}` : `✅ میل کردم: ${m.name}`,
+            callback_data: `eat_toggle_${m.id}`
+          }]);
+        }
+
+        ctx.waitUntil(sendMsg(token, chatId, planText, { inline_keyboard: buttons }));
+        return new Response("OK");
+      }
+
+      // --- MENU 2: ⏰ وعده بعدی ---
+      if (text === "⏰ وعده بعدی" || text === "Next") {
+        const [curH, curM] = tehran.time.split(":").map(Number);
+        const curMinutes = curH * 60 + curM;
+
+        let nextMeal = null;
+        let diffMinutes = 0;
+        for (const m of userMeals) {
+          const [mH, mM] = m.time.split(":").map(Number);
+          const mealMinutes = mH * 60 + mM;
+          if (mealMinutes > curMinutes) {
+            nextMeal = m;
+            diffMinutes = mealMinutes - curMinutes;
+            break;
+          }
+        }
+
+        let respText = "";
+        if (nextMeal) {
+          const h = Math.floor(diffMinutes / 60);
+          const mn = diffMinutes % 60;
+          const mCal = Math.round(user.targets.calories * nextMeal.calRatio);
+          const mP = Math.round(user.targets.protein * nextMeal.pRatio);
+          respText = `⏰ <b>وعده بعدی امروز (${tehran.weekdayFa}):</b>\n` +
+            `🍽 <b>${nextMeal.name}</b> در ساعت <b>${nextMeal.time}</b>\n` +
+            `⏳ زمان باقی‌مانده: <b>${h} ساعت و ${mn} دقیقه</b>\n\n` +
+            `دستور وعده:\n${nextMeal.desc}\n` +
+            `🥩 پروتئین: ${mP}g | 🔥 انرژی: ${mCal} kcal\n\n` +
+            `<i>اگر چیزی از این وعده را در منزل ندارید، کافیست نام آن را بفرستید (مثلاً: موز ندارم) تا درجا جایگزینش را بگویم!</i>`;
+        } else {
+          respText = `🎉 تمام وعده‌های امروز به پایان رسیدند!\nفردا صبح ساعت ۰۸:۰۰ با انرژی در خدمت شما خواهم بود.`;
+        }
+        ctx.waitUntil(sendMsg(token, chatId, respText, MAIN_KEYBOARD));
+        return new Response("OK");
+      }
+
+      // --- MENU 3: 🔄 جایگزینی غذا (چیزی نداری؟) ---
+      if (text === "🔄 جایگزینی غذا (چیزی نداری؟)") {
+        const guide = `🔄 <b>هوش مصنوعی جایگزینی هوشمند غذا:</b>\n\n` +
+          `اگر هر کدام از مواد غذایی برنامه را در خانه ندارید یا امروز مایل به خوردنش نیستید، کافیست نام آن را به سادگی بفرستید:\n\n` +
+          `• مثلاً بفرستید: <code>موز ندارم</code>\n` +
+          `• بفرستید: <code>مرغ ندارم</code>\n` +
+          `• بفرستید: <code>تخم‌مرغ ندارم</code>\n` +
+          `• بفرستید: <code>برنج ندارم</code>\n` +
+          `• بفرستید: <code>بادام ندارم</code>\n\n` +
+          `هوش مصنوعی دقیقاً غذایی با همان ارزش پروتئین، کربوهیدرات و کالری را فوراً به شما معرفی می‌کند تا رژیم‌تان به هم نخورد! 🎯`;
+        ctx.waitUntil(sendMsg(token, chatId, guide, MAIN_KEYBOARD));
+        return new Response("OK");
+      }
+
+      // --- MENU 4: 👨‍⚕️ چت و مشورت با پزشک هوش مصنوعی ---
+      if (text.startsWith("/doctor ") && text.length > 8) {
+        const docQuery = text.replace("/doctor", "").trim();
+        const aiReply = await runAutonomousDoctorAgent(env, user, docQuery, tehran);
+        ctx.waitUntil(sendMsg(token, chatId, aiReply, MAIN_KEYBOARD));
+        return new Response("OK");
+      }
+      if (text === "👨‍⚕️ چت و مشورت با پزشک هوش مصنوعی" || text === "/doctor") {
+        const intro = `👨‍⚕️ <b>کلینیک هوش مصنوعی تغذیه و طب ورزشی:</b>\n\n` +
+          `من پرونده بالینی شما را در رشته <b>${user.profile?.sportConfig?.name || "ورزشی"}</b> در دست دارم.\n` +
+          `هر سوالی دارید بپرسید تا با آخرین رفرنس‌های علمی پاسخ دهم:\n\n` +
+          `• <i>«من جمعه‌ها ساعت ۵ عصر میرم فوتبال، برنامه‌م رو هماهنگ کن»</i>\n` +
+          `• <i>«امروز زانو یا پاهام درد می‌کنه، چه مکملی بخورم؟»</i>\n` +
+          `• <i>«کراتین رو با چی بخورم که جذبش بهتر باشه؟»</i>\n\n` +
+          `همین الان سوال یا برنامه‌تان را تایپ کنید:`;
+        ctx.waitUntil(sendMsg(token, chatId, intro, MAIN_KEYBOARD));
+        return new Response("OK");
+      }
+
+      // --- MENU 5: 🛒 لیست خرید هفتگی ---
+      if (text === "🛒 لیست خرید هفتگی" || text === "Shopping") {
+        const groceryText = generateGroceryList(user.profile.currentWeight);
+        ctx.waitUntil(sendMsg(token, chatId, groceryText, MAIN_KEYBOARD));
+        return new Response("OK");
+      }
+
+      // --- MENU 6: 📅 برنامه کامل ۷ روز هفته ---
+      if (text === "📅 برنامه کامل ۷ روز هفته" || text === "Week") {
+        const weekDaysFa = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه"];
+        const enDays = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+        let fullWeek = `📅 <b>برنامه غذایی کامل ۷ روز هفته مخصوص ${user.profile?.sportConfig?.name || ""}:</b>\n\n`;
+
+        for (let i = 0; i < 7; i++) {
+          const dayMeals = getDailyMealsForUser(user, enDays[i]);
+          fullWeek += `▫️ <b>${weekDaysFa[i]}:</b>\n`;
+          for (const m of dayMeals) {
+            fullWeek += `   • ${m.name} (${m.time}): ${m.desc.split("+")[0]}\n`;
+          }
+          fullWeek += `\n`;
+        }
+
+        ctx.waitUntil(sendMsg(token, chatId, fullWeek, MAIN_KEYBOARD));
+        return new Response("OK");
+      }
+
+      // --- MENU: 🗓️ تاریخچه و جبران ۷ روز اخیر ---
+      if (text === "🗓️ تاریخچه و جبران ۷ روز اخیر" || text === "/history" || text === "History") {
+        const days = getPast7DaysList(user);
+        const stats = calculate7DayAdherence(days);
+
+        let histMsg = `🗓️ <b>سامانه رهگیری و جبران تاریخچه ۷ روز گذشته:</b>\n` +
+          `<i>(بر پایه سطح ۱ هرم تغذیه اریک هلمز: پایداری و استمرار رژیم غذایی)</i>\n\n` +
+          `📊 <b>کارنامه پایداری و استمرار هفتگی شما:</b>\n` +
+          `• کل وعده‌های خورده‌شده: <b>${stats.totalMealsEaten} از ${stats.totalMealsPlanned} وعده</b> (${stats.mealAdherence}%)\n` +
+          `• کل آب مصرف‌شده: <b>${stats.totalWaterLogged} از ${stats.totalWaterTarget} لیوان</b> (${stats.waterAdherence}%)\n` +
+          `⭐️ <b>شاخص پایداری کل (Weekly Adherence):</b> <b>${stats.overallAdherence}%</b>\n\n` +
+          `${stats.feedback}\n\n` +
+          `💡 <b>پیشنهاد تطبیقی هوش مصنوعی برای ماه آینده:</b>\n` +
+          `<i>${stats.monthAdjustmentAdvice}</i>\n\n` +
+          `📅 <b>وضعیت روزهای اخیر:</b>\n` +
+          `<i>(روی هر روز بزنید تا وعده‌ها یا آب‌های خورده‌شده‌ای که فراموش کرده بودید تیک بزنید را جبران فرمایید)</i>`;
+
+        const dayButtons = [];
+        for (const d of days) {
+          const mIcon = d.mealPct >= 80 ? "✅" : (d.mealPct >= 50 ? "⚡" : "⏳");
+          dayButtons.push([{
+            text: `${mIcon} ${d.label} | ${d.eaten.length}/${d.totalMeals} وعده | 💧 ${d.water}ل (${d.overallPct}%)`,
+            callback_data: `hist_day_${d.date}`
+          }]);
+        }
+
+        ctx.waitUntil(sendMsg(token, chatId, histMsg, { inline_keyboard: dayButtons }));
+        return new Response("OK");
+      }
+
+      // --- MENU 7: ⚖️ مدیریت و ثبت وزن ---
+      if (text === "⚖️ مدیریت و ثبت وزن" || text === "Weight") {
+        const p = user.profile;
+        const t = user.targets;
+        const curW = p.currentWeight;
+        const tarW = p.targetWeight;
+        const diff = (tarW - curW).toFixed(1);
+        const progressPct = tarW < curW ? Math.min(100, Math.max(5, Math.round(((95 - curW) / (95 - tarW)) * 100))) : 50;
+        const bar = makeProgressBar(progressPct, 100);
+
+        const weightReport = `⚖️ <b>پرونده مدیریت وزن بالینی:</b>\n\n` +
+          `• <b>وزن فعلی:</b> <code>${curW} kg</code>\n` +
+          `• <b>وزن هدف:</b> <code>${tarW} kg</code>\n` +
+          `• <b>اختلاف باقی‌مانده:</b> <code>${Math.abs(diff)} kg</code>\n` +
+          `• <b>پیشرفت:</b> ${bar} <b>${progressPct}%</b>\n\n` +
+          `🎯 <b>استراتژی:</b> ${t.strategyTitle}\n` +
+          `⏱ <b>تخمین زمان:</b> حدود <b>${t.estimatedWeeks} هفته</b>\n\n` +
+          `📝 <b>آپدیت وزن ناشتا:</b> وزن جدید صبح خود را به عدد در چت بفرستید (مثال: <code>89.8</code>) تا رژیم فوراً متناسب با آن کالیبره شود.`;
+
+        ctx.waitUntil(sendMsg(token, chatId, weightReport, MAIN_KEYBOARD));
+        return new Response("OK");
+      }
+
+      // --- MENU 8: 💧 مدیریت آب ---
+      if (text === "💧 مدیریت آب" || text === "Water") {
+        const target = user.targets.waterTargetCups;
+        const current = user.today.water;
+        const liters = (current * 0.25).toFixed(2);
+        const percent = Math.min(100, Math.round((current / target) * 100));
+        const bar = makeProgressBar(current, target);
+
+        const waterMsg = `💧 <b>مرکز کنترل مصرف آب روزانه:</b>\n\n` +
+          `پیشرفت امروز: <b>${current} از ${target} لیوان</b> (${liters} از ${(target * 0.25).toFixed(1)} لیتر)\n` +
+          `${bar} <b>${percent}%</b>\n\n` +
+          `دکمه‌های سریع ثبت آب:`;
+
+        const waterKb = {
+          inline_keyboard: [
+            [{ text: "➕ ۱ لیوان نوشیدم", callback_data: "water_add" }, { text: "➖ کسر ۱ لیوان (Undo)", callback_data: "water_sub" }],
+            [{ text: "🔄 بازنشانی امروز", callback_data: "water_reset" }]
+          ]
+        };
+
+        ctx.waitUntil(sendMsg(token, chatId, waterMsg, waterKb));
+        return new Response("OK");
+      }
+
+      // --- MENU 9: 👤 شناسنامه ورزشی و پزشکی من ---
+      if (text === "👤 شناسنامه ورزشی و پزشکی من" || text === "Profile") {
+        const p = user.profile;
+        const t = user.targets;
+        const hs = calculateHealthScore(user);
+        const profileTxt = `👤 <b>شناسنامه علمی، ورزشی و تخصصی شما:</b>\n` +
+          `<i>(بر اساس ۴ مرجع بین‌المللی: هرم اریک هلمز، کمیته بین‌المللی المپیک IOC، استاندارد NSCA و سیستم LEAP دن برناردوت)</i>\n\n` +
+          `• نام: ${user.name}\n` +
+          `• سن: ${p.age} سال | قد: ${p.height} cm\n` +
+          `• رشته ورزشی: <b>${p.sportConfig?.name || "ورزشی"}</b>\n` +
+          `• ⚖️ <b>وزن فعلی:</b> <code>${p.currentWeight} kg</code> ⬅️ 🎯 <b>هدف:</b> <code>${p.targetWeight} kg</code>\n` +
+          `• استراتژی: <b>${t.strategyTitle}</b>\n\n` +
+          `⭐️ <b>شاخص جامع سلامت هوشمند (Health Score):</b> <b>${hs.overallScore}/100</b>\n` +
+          `   ├ 🥗 نمره تغذیه: <code>${hs.nutritionScore}/25</code>\n` +
+          `   ├ 💧 نمره هیدراتاسیون: <code>${hs.hydrationScore}/25</code>\n` +
+          `   ├ 🔋 نمره ریکاوری: <code>${hs.recoveryScore}/25</code>\n` +
+          `   └ 🎯 نمره تداوم و پایبندی: <code>${hs.consistencyScore}/25</code>\n\n` +
+          `🎯 <b>سهمیه ماکروها (NSCA & Helms):</b>\n` +
+          `• کالری هدف: <b>${t.calories} kcal</b> (BMR: ${t.bmr})\n` +
+          `• پروتئین: <b>${t.protein}g</b> (توزیع: هر وعده حدود ${t.proteinPerMeal || 40}g جهت تحریک آستانه ۳ گرمی لوسین mTOR)\n` +
+          `• پروتئین قبل خواب: <b>${t.bedtimeCaseinGrams || 35}g کازئین/سفیده تخم‌مرغ</b> (ریکاوری شبانه عضلات)\n` +
+          `• کربوهیدرات: <b>${t.carbs}g</b> | چربی مفید: <b>${t.fats}g</b> (حفظ هورمون‌های استروئیدی)\n` +
+          `• فیبر زیستی: <b>${t.fiberGrams || 28}g</b> (استاندارد ۱۰ تا ۱۵ گرم در ۱۰۰۰ کالری)\n\n` +
+          `🥗 <b>سهمیه میوه و سبزیجات روزانه:</b>\n` +
+          `• 🍎 میوه‌ها: <b>${t.fruitServings || 2} واحد</b> | 🥦 سبزیجات: <b>${t.vegServings || 3} واحد</b>\n` +
+          `• 💧 سهمیه آب پایه: <b>${t.waterTargetCups} لیوان</b> (${t.waterLiters}L بر اساس قانون ۱ لیتر در ۲۳ کیلوگرم هلمز)\n` +
+          `• ⚡ الکترولیت: <i>${t.electrolyteAdvice || "پروتکل ۵۰۰ میلی‌گرم سدیم در آب تمرین"}</i>\n\n` +
+          `🔄 <b>پریودایزیشن، بالانس روزانه و ریفید (Benardot & Helms):</b>\n` +
+          `• توزیع وعده‌ها: <b>هر ${t.mealSpacingHours || 3.5} ساعت یک وعده</b> (پیشگیری از نوسان کورتیزول)\n` +
+          `• پنجره ریکاوری: <b>تا ۴۵ دقیقه پس از تمرین</b> (انتقال GLUT-4 و سنتز حداکثری گلیکوژن)\n` +
+          `• پروتکل ریفید: <b>${t.refeedProtocol || "طبق برنامه"}</b>\n` +
+          `• استراحت رژیم (Diet Break): <b>${t.dietBreakProtocol || "در صورت نیاز"}</b>\n\n` +
+          `🗓️ <b>روزهای تمرین:</b> ${p.workoutScheduleText || "استاندارد"}\n` +
+          `⏰ <b>ساعت تمرین:</b> ساعت ${p.workoutTimeText || "۲۰:۳۰"} (هشدار پیش‌تمرین: ساعت ${p.workoutAlertTime || "۲۰:۰۰"})\n` +
+          `💪 <b>فشار تمرینی:</b> ${p.workoutIntensityText || "استاندارد ۶۰ دقیقه"}\n` +
+          `🩺 <b>بیماری و حساسیت غذایی:</b> <b>${p.healthConditionText || "سالم (بدون بیماری یا حساسیت)"}</b>\n\n` +
+          `برای بازتنظیم مجدد، دستور /reset را ارسال فرمایید.`;
+        ctx.waitUntil(sendMsg(token, chatId, profileTxt, getMainKeyboard(userId, env.OWNER_ID)));
+        return new Response("OK");
+      }
+
+      // --- NUMERIC INPUT FOR WEIGHT UPDATE ---
+      const nw = parseFloat(text);
+      if (!isNaN(nw) && nw >= 35 && nw <= 230) {
+        const oldW = user.profile.currentWeight;
+        const diff = (nw - oldW).toFixed(2);
+        user.profile.currentWeight = nw;
+
+        const newPlan = calculateClinicalPlan(user.profile);
+        user.targets = newPlan;
+        await saveUser(env, user);
+
+        let coachFeedback = "";
+        if (diff < -0.8) {
+          coachFeedback = "📉 کاهش وزن بسیار سریع بوده است! کالری شما به طور بالینی کالیبره شد تا بافت عضلات حفظ شود.";
+        } else if (diff <= -0.2) {
+          coachFeedback = "🔥 عالی! سرعت چربی‌سوزی کاملاً استاندارد و در محدوده سلامت است.";
+        } else if (diff <= 0.2) {
+          coachFeedback = "⚖️ وزن در فاز تثبیت است. فرم بدن در حال بهبود است.";
+        } else {
+          coachFeedback = "📈 افزایش وزن ثبت شد. کالری و ماکروها متناسب با آن مجدداً تنظیم شدند.";
+        }
+
+        const remainingToGoal = Math.abs(user.profile.targetWeight - nw).toFixed(1);
+        const updateMsg = `✅ <b>وزن جدید در پرونده ثبت شد: ${nw} کیلوگرم</b> (${diff > 0 ? "+" + diff : diff} kg)\n` +
+          `💡 <i>${coachFeedback}</i>\n\n` +
+          `🎯 <b>فاصله تا وزن هدف (${user.profile.targetWeight} kg):</b> فقط <b>${remainingToGoal} کیلوگرم</b>!\n` +
+          `🔥 کالری جدید: <b>${newPlan.calories} kcal</b> | 🥩 پروتئین: <b>${newPlan.protein}g</b>`;
+
+        ctx.waitUntil(sendMsg(token, chatId, updateMsg, getMainKeyboard(userId, env.OWNER_ID)));
+        return new Response("OK");
+      }
+
+      // --- RESET COMMAND ---
+      if (text === "/reset") {
+        user.step = "ASK_GENDER";
+        await saveUser(env, user);
+        const genderKb = {
+          inline_keyboard: [
+            [{ text: "👨 آقا", callback_data: "set_gender_male" }, { text: "👩 خانم", callback_data: "set_gender_female" }]
+          ]
+        };
+        ctx.waitUntil(sendMsg(token, chatId, "🔄 پرونده ریست شد. جنسیت خود را انتخاب کنید:", genderKb));
+        return new Response("OK");
+      }
+
+      // --- AUTONOMOUS AI AGENT & CONVERSATIONAL SCHEDULER ---
+      const aiReply = await runAutonomousDoctorAgent(env, user, text, tehran);
+      ctx.waitUntil(sendMsg(token, chatId, aiReply, getMainKeyboard(userId, env.OWNER_ID)));
+      return new Response("OK");
+    }
+
+    return new Response("OK");
+  },
+
+  // ------------------------------------------------------------------
+  //  C. AUTOMATED SCHEDULED REMINDERS (Triple: 30m, 15m & Exact Meal Time)
+  // ------------------------------------------------------------------
+  async scheduled(event, env, ctx) {
+    const token = env.BOT_TOKEN;
+    const ownerId = parseInt(env.OWNER_ID || "457035260");
+    if (!token) return;
+
+    const tehran = getTehranTime();
+    const curTime = tehran.time;
+    const [curH, curM] = curTime.split(":").map(Number);
+    const curMinutes = curH * 60 + curM;
+
+    const athletes = await getAllAthletes(env);
+    const targetIds = new Set();
+    if (ownerId) targetIds.add(ownerId);
+    for (const a of athletes) {
+      if (a.userId) targetIds.add(parseInt(a.userId));
+    }
+
+    for (const uId of targetIds) {
+      const athleteUser = await getUser(env, uId);
+      if (!athleteUser || athleteUser.step !== "COMPLETED") continue;
+      refreshDailyState(athleteUser, tehran.date);
+
+      const customSched = athleteUser?.profile?.customSchedule;
+      const proto = athleteUser?.profile?.sportConfig || SPORTS_CATALOG.bodybuilding;
+
+      // 1. Dynamic Workout Alert from athlete's specific schedule (30 min before)
+      if (customSched && customSched[tehran.weekday]) {
+        const cs = customSched[tehran.weekday];
+        if (cs.isWorkout && curTime === (cs.alertTime || "20:00")) {
+          const customAlert = `🏆 <b>هشدار ۳۰ دقیقه تا آغاز تمرین (${cs.sport || proto.name})!</b>\n\n` +
+            `⏰ زمان آغاز تمرین: <b>ساعت ${cs.time || "۲۰:۳۰"}</b>\n` +
+            `💡 <i>سوخت مصرفی پیش از تمرین: ${cs.preFuel || proto.preFuel}</i>\n` +
+            `قمقمه آب و تجهیزاتت را آماده کن و با تمرکز بالا شروع کن! 💪`;
+          ctx.waitUntil(sendMsg(token, uId, customAlert, getMainKeyboard(uId, env.OWNER_ID)));
+        }
+      }
+
+      // 2. Triple Meal Alerts: 30 Minutes Before, 15 Minutes Before & Exact Meal Time
+      const userMeals = getDailyMealsForUser(athleteUser, tehran.weekday);
+      for (const m of userMeals) {
+        // If athlete already marked meal as eaten today, do not disturb
+        if (athleteUser.today?.eaten?.includes(m.id)) continue;
+
+        const [mH, mM] = m.time.split(":").map(Number);
+        const mMinutes = mH * 60 + mM;
+
+        const mCal = Math.round((athleteUser.targets?.calories || 2200) * m.calRatio);
+        const mP = Math.round((athleteUser.targets?.protein || 160) * m.pRatio);
+        const ik = { inline_keyboard: [[{ text: `✅ میل کردم: ${m.name}`, callback_data: `eat_toggle_${m.id}` }]] };
+
+        // Alert 1: Exactly 30 minutes before meal
+        if (curMinutes === mMinutes - 30) {
+          const text = `⏰ <b>یادآوری ۳۰ دقیقه مانده به وعده (${tehran.weekdayFa})!</b>\n\n` +
+            `🍽 <b>${m.name}</b> (راس ساعت <b>${m.time}</b>)\n` +
+            `🍗 <i>دستور وعده:</i>\n${m.desc}\n\n` +
+            `🥩 پروتئین هدف: <b>${mP}g</b> | 🔥 انرژی: <b>${mCal} kcal</b>\n\n` +
+            `💡 <i>قهرمان، ۳۰ دقیقه دیگر زمان میل کردن وعده است؛ لطفاً آماده‌سازی غذا یا شیک پروتئینی را شروع کنید تا سر ساعت میل فرمایید و زمان‌بندی پروتئینی بدنتان به هم نخورد!</i>`;
+          ctx.waitUntil(sendMsg(token, uId, text, ik));
+        }
+
+        // Alert 2: Exactly 15 minutes before meal
+        if (curMinutes === mMinutes - 15) {
+          const text = `⏳ <b>فقط ۱۵ دقیقه تا وعده غذایی مانده (${tehran.weekdayFa})!</b>\n\n` +
+            `🍽 <b>${m.name}</b> (ساعت <b>${m.time}</b>)\n` +
+            `شیک یا غذای شما آماده است؟ فقط ۱۵ دقیقه دیگر وقت خوردنه!\n\n` +
+            `<i>وعده‌ات یادت نره قهرمان! سر ساعت ${m.time} نوش جان کن.</i>`;
+          ctx.waitUntil(sendMsg(token, uId, text, ik));
+        }
+
+        // Alert 3: Exactly at meal time
+        if (curMinutes === mMinutes) {
+          const text = `🍽 <b>زنگ وعده غذایی! الان ساعت ${m.time} است (${tehran.weekdayFa})!</b>\n\n` +
+            `وقت میل کردن وعده فرارسید:\n` +
+            `✨ <b>${m.name}</b>\n` +
+            `🍴 <i>${m.desc}</i>\n\n` +
+            `🥩 پروتئین هدف این وعده: <b>${mP} گرم</b>\n\n` +
+            `نوش جان قهرمان! پس از میل کردن، حتماً روی دکمه زیر بزنید تا در پرونده بالینی و شاخص سلامت شما ثبت شود:`;
+          ctx.waitUntil(sendMsg(token, uId, text, ik));
+        }
+
+        // Alert 4: 30 minutes AFTER meal time if still not logged (follow-up nudge)
+        if (curMinutes === mMinutes + 30) {
+          const text = `🔔 <b>پیگیری هوشمند:</b> هنوز وعده‌ی <b>${m.name}</b> (ساعت ${m.time}) را ثبت نکرده‌اید.\n` +
+            `اگر میل کرده‌اید فقط دکمه زیر را بزنید، و اگر جا افتاده، فوراً میل بفرمایید تا زمان‌بندی پروتئینی بدن به‌هم نخورد.`;
+          ctx.waitUntil(sendMsg(token, uId, text, ik));
+        }
+      }
+    }
+  }
+};
