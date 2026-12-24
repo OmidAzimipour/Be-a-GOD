@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_app_crest_1797964098427"
+        android:drawable="@drawable/ic_godgym_aurora_1798109657553"
         android:gravity="center" />
 </layer-list>
